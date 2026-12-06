@@ -1,0 +1,3206 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mr Perfect — Real-Time Futuristic Chat</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Space Grotesk & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tone.js for subtle sci-fi UI sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <!-- Supabase JS SDK for Real-Time Multi-Device Chat -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Space Grotesk"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        void: '#040507',
+                        obsidian: '#0A0C12',
+                        slateDark: '#11151F',
+                        accent: 'var(--accent, #00F0FF)',
+                        accentSecondary: 'var(--accent-sec, #7000FF)',
+                        emeraldSignal: '#00FF94',
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 6s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'spin-slow': 'spin 10s linear infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --accent: #00F0FF;
+            --accent-sec: #7000FF;
+            --accent-rgb: 0, 240, 255;
+        }
+        [data-theme="crimson"] {
+            --accent: #FF2A6D;
+            --accent-sec: #9D00FF;
+            --accent-rgb: 255, 42, 109;
+        }
+        [data-theme="matrix"] {
+            --accent: #00FF66;
+            --accent-sec: #008F39;
+            --accent-rgb: 0, 255, 102;
+        }
+        [data-theme="solar"] {
+            --accent: #FFB800;
+            --accent-sec: #FF4D00;
+            --accent-rgb: 255, 184, 0;
+        }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: rgba(11, 13, 19, 0.4); }
+        ::-webkit-scrollbar-thumb { background: rgba(var(--accent-rgb), 0.3); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(var(--accent-rgb), 0.65); }
+
+        .bg-cyber-grid {
+            background-size: 36px 36px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+        }
+
+        .glass-panel {
+            background: rgba(12, 15, 23, 0.88);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-bubble-self {
+            background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.18) 0%, rgba(112, 0, 255, 0.22) 100%);
+            border: 1px solid rgba(var(--accent-rgb), 0.45);
+            box-shadow: 0 4px 20px -4px rgba(var(--accent-rgb), 0.18);
+        }
+
+        .glass-bubble-other {
+            background: rgba(20, 25, 36, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-bubble-whisper {
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.18) 0%, rgba(236, 72, 153, 0.18) 100%);
+            border: 1px dashed rgba(217, 70, 239, 0.5);
+        }
+
+        /* Shop Custom Bubbles */
+        .bubble-neon {
+            background: #081221 !important;
+            border: 1.5px solid #22d3ee !important;
+            box-shadow: 0 0 14px rgba(34, 211, 238, 0.45) !important;
+            color: #e6fbff !important;
+        }
+        .bubble-ocean {
+            background: linear-gradient(135deg, #0c4a6e, #0284c7) !important;
+            border: 1.5px solid #38bdf8 !important;
+            color: #fff !important;
+        }
+        .bubble-gold {
+            background: linear-gradient(135deg, #f59e0b, #b45309) !important;
+            border: 1.5px solid #fde68a !important;
+            color: #fffbeb !important;
+        }
+        .bubble-cobra {
+            background: linear-gradient(135deg, #3a0610, #881337 55%, #4c0519) !important;
+            border: 1.5px solid #fb7185 !important;
+            box-shadow: 0 0 16px rgba(225, 29, 72, 0.45) !important;
+            color: #fff !important;
+        }
+
+        /* Shop Avatar Frames */
+        .frame-gold { box-shadow: 0 0 0 2.5px #f5c542, 0 0 12px 2px rgba(245, 197, 66, 0.75) !important; border-radius: 50% !important; }
+        .frame-ice { box-shadow: 0 0 0 2.5px #7dd3fc, 0 0 12px 2px rgba(125, 211, 252, 0.75) !important; border-radius: 50% !important; }
+        .frame-neon { box-shadow: 0 0 0 2.5px #c084fc, 0 0 14px 3px rgba(192, 132, 252, 0.85) !important; border-radius: 50% !important; }
+        .frame-cobra { box-shadow: 0 0 0 2.5px #fb7185, 0 0 15px 3px rgba(244, 63, 94, 0.9) !important; border-radius: 50% !important; }
+
+        /* Shop Name Styles */
+        @keyframes nameShine { to { background-position: 200% center; } }
+        .name-red { color: #ff5d6c !important; font-weight: 800; }
+        .name-blue { color: #38bdf8 !important; font-weight: 800; }
+        .name-green { color: #4ade80 !important; font-weight: 800; }
+        .name-rainbow {
+            background: linear-gradient(90deg, #ff5d6c, #ffd35d, #4ade80, #5db8ff, #c084fc, #ff5d6c);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent !important;
+            animation: nameShine 3s linear infinite;
+            font-weight: 800;
+        }
+        .name-star_shine {
+            background: linear-gradient(90deg, #ffd700, #fffbe6, #ffd700, #ff9a3c, #ffd700);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent !important;
+            animation: nameShine 2.4s linear infinite;
+            font-weight: 800;
+        }
+
+        @keyframes borderFlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .holo-border { position: relative; }
+        .holo-border::before {
+            content: "";
+            position: absolute;
+            inset: -1px;
+            border-radius: inherit;
+            padding: 1px;
+            background: linear-gradient(90deg, var(--accent), var(--accent-sec), #00FF94, var(--accent));
+            background-size: 300% 300%;
+            animation: borderFlow 6s ease infinite;
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-3px); }
+        }
+        .icon-hover-pop {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease;
+        }
+        .icon-hover-pop:hover { transform: scale(1.15); }
+
+        @keyframes msgSlideIn {
+            from { opacity: 0; transform: translateY(8px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .msg-animate { animation: msgSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        /* Smooth GPU-accelerated Swipe-to-Reply wrapper */
+        .swipe-msg-row {
+            will-change: transform;
+            touch-action: pan-y;
+        }
+
+        @keyframes sparkFly {
+            0% { opacity: 1; transform: translate(0, 0) scale(1); }
+            100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0); }
+        }
+        .typing-spark {
+            position: fixed;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent), 0 0 14px #fff;
+            pointer-events: none;
+            z-index: 60;
+            animation: sparkFly 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes reactionFloat {
+            0% { opacity: 1; transform: translateY(0) scale(0.8); }
+            50% { opacity: 1; transform: translateY(-22px) scale(1.35); }
+            100% { opacity: 0; transform: translateY(-42px) scale(1); }
+        }
+        .reaction-burst {
+            position: fixed;
+            pointer-events: none;
+            z-index: 70;
+            font-size: 1.35rem;
+            animation: reactionFloat 0.8s ease-out forwards;
+        }
+
+        @keyframes edgePulse {
+            0% { box-shadow: inset 0 0 0px rgba(var(--accent-rgb), 0); }
+            35% { box-shadow: inset 0 0 35px rgba(var(--accent-rgb), 0.35); }
+            100% { box-shadow: inset 0 0 0px rgba(var(--accent-rgb), 0); }
+        }
+        .screen-pulse { animation: edgePulse 0.5s ease-out; }
+
+        @keyframes adminAuraFlow {
+            0% { background-position: 0% 50%; box-shadow: 0 0 18px rgba(255, 184, 0, 0.35), inset 0 0 12px rgba(255, 184, 0, 0.15); }
+            50% { background-position: 100% 50%; box-shadow: 0 0 28px rgba(0, 240, 255, 0.45), inset 0 0 18px rgba(255, 42, 109, 0.2); }
+            100% { background-position: 0% 50%; box-shadow: 0 0 18px rgba(255, 184, 0, 0.35), inset 0 0 12px rgba(255, 184, 0, 0.15); }
+        }
+        .glass-bubble-admin {
+            background: linear-gradient(125deg, rgba(255, 184, 0, 0.22), rgba(112, 0, 255, 0.28), rgba(0, 240, 255, 0.22), rgba(255, 42, 109, 0.22));
+            background-size: 300% 300%;
+            border: 1.5px solid rgba(255, 215, 0, 0.75);
+            animation: adminAuraFlow 4s ease infinite;
+        }
+        .admin-crown-badge {
+            background: linear-gradient(90deg, #FFB800, #FFF099, #FF8A00);
+            color: #040507;
+            font-weight: 800;
+        }
+        .mention-tag {
+            color: var(--accent);
+            font-weight: 700;
+            background: rgba(var(--accent-rgb), 0.14);
+            padding: 0 4px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body data-theme="cyber" class="bg-void text-gray-100 font-sans antialiased overflow-hidden select-none h-[100dvh] w-screen relative bg-cyber-grid transition-colors duration-300">
+
+    <!-- Ambient Background Orbs -->
+    <div class="fixed top-[-15%] left-[-10%] w-[45vw] h-[45vw] rounded-full bg-accentSecondary/15 blur-[130px] pointer-events-none animate-pulse-slow"></div>
+    <div class="fixed bottom-[-15%] right-[-10%] w-[40vw] h-[40vw] rounded-full bg-accent/15 blur-[130px] pointer-events-none animate-pulse-slow"></div>
+
+    <!-- Custom Toast Notifications -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[110] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+    <!-- ==================== SUSPENSION LOCK SCREEN (SERVER PERSISTED) ==================== -->
+    <div id="suspend-screen" class="hidden fixed inset-0 z-[105] flex items-center justify-center p-4 bg-void/95 backdrop-blur-2xl">
+        <div class="glass-panel border border-rose-500/40 w-full max-w-md rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+            <div class="text-5xl">🚫</div>
+            <h2 class="text-xl font-bold text-rose-400">Account Suspended</h2>
+            <p class="text-xs text-gray-400">Your account <strong id="suspend-user-label" class="text-white">@user</strong> has been temporarily suspended by Mr Perfect Owner.</p>
+            <div id="suspend-countdown" class="py-3 px-4 rounded-2xl bg-rose-500/15 border border-rose-500/30 font-mono text-xl font-bold text-rose-300">00d 00h 00m 00s</div>
+            <div class="p-3 rounded-2xl bg-obsidian border-l-4 border-amber-400 text-left">
+                <div class="font-mono text-[10px] uppercase text-amber-400 font-bold mb-1">Reason from Owner:</div>
+                <div id="suspend-reason-text" class="text-xs text-gray-200">Violation of community guidelines.</div>
+            </div>
+            <button id="suspend-logout-btn" class="w-full py-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold text-xs uppercase tracking-wider">Log Out</button>
+        </div>
+    </div>
+
+    <!-- ==================== MOBILE & DESKTOP MESSAGE ACTION SHEET ==================== -->
+    <div id="msg-action-sheet" class="hidden fixed inset-0 z-[95] flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="glass-panel holo-border w-full max-w-sm rounded-3xl p-4 space-y-2.5 shadow-2xl msg-animate">
+            <div id="sheet-msg-preview" class="px-3 py-2 rounded-xl bg-obsidian/90 border border-white/10 text-xs text-gray-400 truncate">Message preview...</div>
+            <div class="flex justify-around py-1.5 bg-obsidian/70 rounded-2xl border border-white/10">
+                <button onclick="sheetQuickReact('❤️')" class="text-xl hover:scale-125 transition-transform p-1">❤️</button>
+                <button onclick="sheetQuickReact('🔥')" class="text-xl hover:scale-125 transition-transform p-1">🔥</button>
+                <button onclick="sheetQuickReact('👑')" class="text-xl hover:scale-125 transition-transform p-1">👑</button>
+                <button onclick="sheetQuickReact('⚡')" class="text-xl hover:scale-125 transition-transform p-1">⚡</button>
+                <button onclick="sheetQuickReact('😂')" class="text-xl hover:scale-125 transition-transform p-1">😂</button>
+            </div>
+            <button id="sheet-reply-btn" class="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-left text-xs font-bold text-white flex items-center gap-2.5">
+                <i class="ph-bold ph-arrow-bend-up-left text-accent text-base"></i> Reply to Message
+            </button>
+            <button id="sheet-copy-btn" class="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-left text-xs font-bold text-white flex items-center gap-2.5">
+                <i class="ph-bold ph-copy text-accent text-base"></i> Copy Text
+            </button>
+            <button id="sheet-edit-btn" class="hidden w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-left text-xs font-bold text-amber-300 flex items-center gap-2.5">
+                <i class="ph-bold ph-pencil-simple text-base"></i> Edit Message
+            </button>
+            <button id="sheet-delete-btn" class="hidden w-full py-2.5 px-4 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-left text-xs font-bold text-rose-400 flex items-center gap-2.5">
+                <i class="ph-bold ph-trash text-base"></i> Delete Message
+            </button>
+            <button onclick="closeModal('msg-action-sheet')" class="w-full py-2.5 rounded-xl bg-obsidian text-gray-400 text-xs font-semibold">Cancel</button>
+        </div>
+    </div>
+
+    <!-- ==================== TERMS & CONDITIONS MODAL ==================== -->
+    <div id="tnc-modal" class="hidden fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl">
+        <div class="glass-panel holo-border w-full max-w-md rounded-3xl p-6 space-y-4 shadow-2xl msg-animate">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <div class="flex items-center gap-2">
+                    <i class="ph-bold ph-scroll text-accent text-xl"></i>
+                    <h3 class="font-bold text-white text-base">Mr Perfect — Terms & Rules</h3>
+                </div>
+                <button id="tnc-close-x" class="hidden p-1.5 rounded-lg text-gray-400 hover:text-white"><i class="ph ph-x text-lg"></i></button>
+            </div>
+            <div class="max-h-56 overflow-y-auto p-3.5 rounded-2xl bg-obsidian/90 border border-white/10 text-xs text-gray-300 space-y-2 leading-relaxed">
+                <p><strong class="text-accent">1. Age-Gated Lobbies:</strong> Your age unlocks either the <b>-18 Safe Lobby</b> or <b>18+ Global Lobby</b>. Age is permanently locked once set.</p>
+                <p><strong class="text-accent">2. Anti-Spam & Clean Chat:</strong> Flooding/spamming messages or using abusive language is automatically blocked and logged for the Owner.</p>
+                <p><strong class="text-accent">3. Owner Security:</strong> All system settings, channels, and member controls are strictly locked under Mr Perfect Owner PIN protection.</p>
+                <p><strong class="text-accent">4. Stars & Shop:</strong> Earn up to 50 ⭐ daily by chatting and staying active, and spend stars on frames, name styles, and chat bubbles.</p>
+            </div>
+            <label id="tnc-check-row" class="flex items-center gap-2.5 text-xs text-gray-200 cursor-pointer p-2 rounded-xl bg-white/[0.03]">
+                <input type="checkbox" id="tnc-agree-check" class="w-4 h-4 accent-cyan-400">
+                <span>I have read and agree to the Mr Perfect Terms & Rules</span>
+            </label>
+            <button id="tnc-accept-btn" disabled class="w-full py-3 rounded-xl bg-accent disabled:opacity-40 text-void font-bold text-xs uppercase tracking-wider transition-all">Accept & Continue</button>
+        </div>
+    </div>
+
+    <!-- ==================== 1. IDENTITY & AGE LOGIN SCREEN ==================== -->
+    <div id="auth-screen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-void/90 backdrop-blur-2xl transition-opacity duration-400">
+        <div class="glass-panel holo-border w-full max-w-md rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-2xl max-h-[95dvh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-accent/10 border border-accent/40 flex items-center justify-center text-accent shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]">
+                        <i class="ph-bold ph-crown text-2xl animate-float"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold tracking-wider text-lg text-white">MR <span class="text-accent">PERFECT</span></h1>
+                        <p class="font-mono text-[10px] text-gray-400 tracking-widest uppercase">VIP Neural Messenger</p>
+                    </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-mono bg-emeraldSignal/10 text-emeraldSignal border border-emeraldSignal/30 flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emeraldSignal animate-ping"></span> ONLINE
+                </span>
+            </div>
+
+            <form id="auth-form" class="space-y-3.5">
+                <div class="flex items-center gap-4 p-3 rounded-2xl bg-obsidian/70 border border-white/10">
+                    <div id="login-dp-preview" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-2xl shadow-lg overflow-hidden shrink-0 border border-white/20">
+                        ⚡
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-semibold text-white mb-1">Profile Picture (DP)</div>
+                        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent text-xs font-medium cursor-pointer transition-all">
+                            <i class="ph-bold ph-camera-plus text-sm"></i>
+                            <span>Upload Photo</span>
+                            <input type="file" id="login-dp-input" accept="image/*" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-mono text-[10px] uppercase tracking-wider text-gray-400 mb-1">Username</label>
+                        <div class="relative">
+                            <i class="ph ph-user-circle absolute left-3 top-1/2 -translate-y-1/2 text-accent text-base"></i>
+                            <input type="text" id="username-input" maxlength="18" placeholder="Your callsign..." required autocomplete="off"
+                                class="w-full bg-obsidian/90 border border-white/10 focus:border-accent rounded-xl py-2.5 pl-9 pr-3 text-sm text-white placeholder-gray-600 focus:outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-mono text-[10px] uppercase tracking-wider text-gray-400 mb-1">Your Age (Lobby Lock)</label>
+                        <div class="relative">
+                            <i class="ph ph-shield-check absolute left-3 top-1/2 -translate-y-1/2 text-emeraldSignal text-base"></i>
+                            <input type="number" id="userage-input" min="5" max="120" placeholder="e.g. 17 or 21" required
+                                class="w-full bg-obsidian/90 border border-white/10 focus:border-accent rounded-xl py-2.5 pl-9 pr-3 text-sm text-white placeholder-gray-600 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-mono text-[10px] uppercase tracking-wider text-gray-400 mb-1">Bio (Optional)</label>
+                    <input type="text" id="userbio-input" maxlength="100" placeholder="Short status or bio..." autocomplete="off"
+                        class="w-full bg-obsidian/90 border border-white/10 focus:border-accent rounded-xl py-2 px-3.5 text-xs text-white placeholder-gray-600 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-mono text-[10px] uppercase tracking-wider text-gray-400 mb-1.5">Or Quick Emoji Avatar</label>
+                    <div class="grid grid-cols-6 gap-2" id="avatar-selector">
+                        <button type="button" data-avatar="⚡" data-color="from-cyan-400 to-blue-600" class="avatar-opt h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-lg ring-2 ring-white scale-105 transition-all">⚡</button>
+                        <button type="button" data-avatar="🦊" data-color="from-orange-500 to-rose-600" class="avatar-opt h-10 rounded-xl bg-gradient-to-br from-orange-500 to-rose-600 flex items-center justify-center text-lg opacity-70 hover:opacity-100 transition-all">🦊</button>
+                        <button type="button" data-avatar="👾" data-color="from-violet-500 to-fuchsia-600" class="avatar-opt h-10 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center text-lg opacity-70 hover:opacity-100 transition-all">👾</button>
+                        <button type="button" data-avatar="🐉" data-color="from-emerald-400 to-teal-700" class="avatar-opt h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-700 flex items-center justify-center text-lg opacity-70 hover:opacity-100 transition-all">🐉</button>
+                        <button type="button" data-avatar="🛸" data-color="from-amber-400 to-purple-700" class="avatar-opt h-10 rounded-xl bg-gradient-to-br from-amber-400 to-purple-700 flex items-center justify-center text-lg opacity-70 hover:opacity-100 transition-all">🛸</button>
+                        <button type="button" data-avatar="👑" data-color="from-pink-500 to-indigo-600" class="avatar-opt h-10 rounded-xl bg-gradient-to-br from-pink-500 to-indigo-600 flex items-center justify-center text-lg opacity-70 hover:opacity-100 transition-all">👑</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-accent text-void font-bold tracking-wide uppercase text-sm shadow-[0_0_25px_rgba(var(--accent-rgb),0.35)] hover:brightness-110 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2 group">
+                    <span>Enter Mr Perfect</span>
+                    <i class="ph-bold ph-arrow-right text-base group-hover:translate-x-1 transition-transform"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 2. MR PERFECT CHAT WORKSPACE ==================== -->
+    <div id="app-workspace" class="hidden h-[100dvh] w-full max-w-[1550px] mx-auto p-0 sm:p-3 md:p-4 flex gap-3.5 relative z-10">
+
+        <!-- Mobile Backdrop -->
+        <div id="mobile-backdrop" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-20 hidden lg:hidden"></div>
+
+        <!-- LEFT NAVIGATION SIDEBAR -->
+        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-30 w-80 glass-panel sm:rounded-3xl flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-out border-r lg:border border-white/10 shrink-0">
+            
+            <!-- Brand Header -->
+            <div class="p-4 border-b border-white/5 flex items-center justify-between gap-1">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-accent/15 border border-accent/40 flex items-center justify-center text-accent shrink-0">
+                        <i class="ph-bold ph-crown text-xl animate-float"></i>
+                    </div>
+                    <div class="truncate">
+                        <h2 class="font-bold text-white tracking-wider text-sm truncate">MR <span class="text-accent">PERFECT</span></h2>
+                        <div class="flex items-center gap-1.5 font-mono text-[10px] text-emeraldSignal">
+                            <span id="cloud-status-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
+                            <span id="cloud-status-text">Local Mode</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button id="open-stars-btn" title="My Stars & Shop" class="px-2.5 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-300 font-mono text-xs font-bold flex items-center gap-1 icon-hover-pop">
+                        <span>⭐</span><span id="sidebar-stars-count">250</span>
+                    </button>
+                    <button id="open-cloud-btn" title="Supabase Cloud (Owner Locked)" class="p-2 rounded-xl bg-emeraldSignal/10 hover:bg-emeraldSignal/20 text-emeraldSignal icon-hover-pop relative">
+                        <i class="ph-bold ph-cloud-arrow-up text-base"></i>
+                        <i class="ph-fill ph-lock-key text-[9px] text-amber-400 absolute bottom-1 right-1"></i>
+                    </button>
+                    <button id="copy-invite-btn" title="Copy Invite Link" class="p-2 rounded-xl bg-white/[0.04] hover:bg-accent/20 text-accent icon-hover-pop">
+                        <i class="ph-bold ph-share-network text-base"></i>
+                    </button>
+                    <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-lg text-gray-400 hover:text-white">
+                        <i class="ph ph-x text-xl"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4 Sidebar Navigation Tabs -->
+            <div class="grid grid-cols-4 gap-1 p-2.5 border-b border-white/5 bg-obsidian/40">
+                <button onclick="switchSidebarTab('rooms')" id="tab-btn-rooms" class="sb-tab py-2 rounded-xl text-[11px] font-bold bg-accent/20 text-accent border border-accent/30 flex items-center justify-center gap-1">
+                    💬 Rooms
+                </button>
+                <button onclick="switchSidebarTab('find')" id="tab-btn-find" class="sb-tab py-2 rounded-xl text-[11px] font-bold text-gray-400 hover:text-white flex items-center justify-center gap-1">
+                    🔍 Find
+                </button>
+                <button onclick="switchSidebarTab('requests')" id="tab-btn-requests" class="sb-tab py-2 rounded-xl text-[11px] font-bold text-gray-400 hover:text-white flex items-center justify-center gap-1 relative">
+                    📩 Req
+                    <span id="req-count-badge" class="hidden px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[9px]">0</span>
+                </button>
+                <button onclick="switchSidebarTab('mail')" id="tab-btn-mail" class="sb-tab py-2 rounded-xl text-[11px] font-bold text-gray-400 hover:text-white flex items-center justify-center gap-1 relative">
+                    📬 Mail
+                    <span id="mail-count-badge" class="hidden px-1.5 py-0.2 rounded-full bg-amber-500 text-void text-[9px]">0</span>
+                </button>
+            </div>
+
+            <!-- Dynamic Tab Body -->
+            <div class="flex-1 overflow-y-auto p-3.5 space-y-5" id="sidebar-tab-content">
+                <!-- TAB 1: ROOMS & DMs -->
+                <div id="panel-rooms" class="space-y-5">
+                    <div>
+                        <div class="flex items-center justify-between px-2 mb-2">
+                            <span class="font-mono text-[10px] uppercase tracking-widest text-gray-500 font-semibold">Channels & Lobbies</span>
+                            <button id="open-create-channel-btn" title="Create Channel (Owner Locked)" class="px-2 py-0.5 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-accent font-mono text-[10px] font-bold flex items-center gap-1 transition-all">
+                                <i class="ph-bold ph-lock-key text-amber-400"></i> + New
+                            </button>
+                        </div>
+                        <div class="space-y-1" id="channel-list"></div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between px-2 mb-2">
+                            <span class="font-mono text-[10px] uppercase tracking-widest text-gray-500 font-semibold">Saved Members & DMs</span>
+                            <span id="online-count" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-emeraldSignal/10 text-emeraldSignal">1</span>
+                        </div>
+                        <div id="users-list" class="space-y-1"></div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: FIND & ADD FRIENDS -->
+                <div id="panel-find" class="hidden space-y-3">
+                    <div class="flex gap-1.5">
+                        <input type="text" id="find-member-input" placeholder="Search @username..." class="flex-1 bg-obsidian border border-white/10 focus:border-accent rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                        <button onclick="sendQuickFriendReq()" class="px-3 py-2 rounded-xl bg-accent text-void font-bold text-xs">+ Add</button>
+                    </div>
+                    <div id="find-members-list" class="space-y-2"></div>
+                </div>
+
+                <!-- TAB 3: FRIEND REQUESTS -->
+                <div id="panel-requests" class="hidden space-y-2">
+                    <div class="font-mono text-[10px] uppercase tracking-widest text-gray-500 font-semibold px-1">Incoming Chat Requests</div>
+                    <div id="incoming-requests-list" class="space-y-2"></div>
+                </div>
+
+                <!-- TAB 4: SYSTEM MAILBOX & UPDATE COUNTDOWN -->
+                <div id="panel-mail" class="hidden space-y-3">
+                    <div id="mailbox-timer-card" class="p-3.5 rounded-2xl bg-gradient-to-br from-accent/15 to-amber-500/15 border border-amber-400/40 text-center space-y-1">
+                        <span class="inline-block px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-mono text-[9px] font-bold uppercase">⏳ Next Update Countdown</span>
+                        <div id="mailbox-timer-title" class="text-xs font-bold text-white">Mr Perfect v3.0 Mega Drop</div>
+                        <div id="mailbox-timer-clock" class="font-mono text-base font-bold text-amber-300 bg-black/40 py-1.5 px-2 rounded-xl">04d 18h 30m 00s</div>
+                    </div>
+                    <div class="font-mono text-[10px] uppercase tracking-widest text-gray-500 font-semibold px-1">Owner & System Notices</div>
+                    <div id="mailbox-messages-list" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <!-- User Profile Footer -->
+            <div class="p-3.5 border-t border-white/5 bg-obsidian/50 sm:rounded-b-3xl flex items-center justify-between gap-2">
+                <div onclick="openProfilePopup(state.user?.id)" class="flex items-center gap-2.5 min-w-0 cursor-pointer group">
+                    <div id="self-avatar" class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-base shadow-md shrink-0 overflow-hidden border border-white/15">⚡</div>
+                    <div class="truncate">
+                        <div class="flex items-center gap-1.5">
+                            <span id="self-name" class="font-bold text-xs text-white truncate group-hover:text-accent transition-colors">Operator</span>
+                            <span id="self-badge-pill" class="px-1.5 py-0.2 rounded text-[9px] font-mono bg-accent/20 text-accent border border-accent/30">⚡ MEMBER</span>
+                        </div>
+                        <div id="self-sub-info" class="font-mono text-[10px] text-emeraldSignal">Online • Age Verified</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button id="open-shop-footer-btn" title="Star Shop (Frames, Names, Bubbles)" class="p-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 icon-hover-pop">
+                        <i class="ph-bold ph-storefront text-base"></i>
+                    </button>
+                    <button id="open-admin-btn" title="Mr Perfect Owner Panel (PIN Locked)" class="p-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 icon-hover-pop">
+                        <i class="ph-bold ph-crown text-base"></i>
+                    </button>
+                    <button id="open-settings-btn" title="Settings (Owner PIN Locked)" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-accent icon-hover-pop relative">
+                        <i class="ph-bold ph-gear text-base"></i>
+                        <i class="ph-fill ph-lock-key text-[8px] text-amber-400 absolute bottom-1 right-1"></i>
+                    </button>
+                    <button id="logout-btn" title="Logout" class="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-gray-400 hover:text-rose-400 icon-hover-pop">
+                        <i class="ph-bold ph-sign-out text-base"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN CHAT STREAM -->
+        <main id="chat-main" class="flex-1 glass-panel holo-border sm:rounded-3xl flex flex-col overflow-hidden relative min-w-0">
+            
+            <!-- Header -->
+            <header class="px-4 sm:px-5 py-3.5 border-b border-white/5 flex items-center justify-between bg-obsidian/60 backdrop-blur-md z-10 gap-2">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button id="open-sidebar-btn" class="lg:hidden p-2 -ml-1 rounded-xl text-gray-300 hover:bg-white/5">
+                        <i class="ph-bold ph-list text-xl"></i>
+                    </button>
+                    <div class="truncate">
+                        <div class="flex items-center gap-2">
+                            <h1 id="current-channel-title" class="font-bold text-base sm:text-lg text-white tracking-tight truncate"># global-lobby</h1>
+                            <span id="room-lock-pill" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent/10 border border-accent/25 font-mono text-[10px] text-accent">
+                                <i class="ph-fill ph-lock-key animate-pulse"></i> E2EE
+                            </span>
+                        </div>
+                        <p id="current-channel-desc" class="text-xs text-gray-400 truncate">Swipe right on any message to reply • Hold for options</p>
+                    </div>
+                </div>
+
+                <!-- Right Controls -->
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button id="export-chat-btn" title="Export Chat (.txt)" class="p-2 rounded-xl bg-white/[0.04] hover:bg-accent/20 border border-white/10 text-gray-300 hover:text-accent icon-hover-pop">
+                        <i class="ph-bold ph-download-simple text-base"></i>
+                    </button>
+                    <button id="header-sfx-btn" onclick="toggleQuickSfx()" title="Toggle UI Sound Effects" class="p-2 rounded-xl bg-white/[0.04] hover:bg-accent/20 border border-white/10 text-accent icon-hover-pop">
+                        <i id="header-sfx-icon" class="ph-bold ph-speaker-high text-base"></i>
+                    </button>
+                    <button id="header-ambient-btn" onclick="toggleAmbientSynth()" title="Toggle Cyber Ambient Synth Music" class="p-2 rounded-xl bg-white/[0.04] hover:bg-accent/20 border border-white/10 text-gray-400 icon-hover-pop">
+                        <i id="header-ambient-icon" class="ph-bold ph-waveform text-base"></i>
+                    </button>
+
+                    <div class="flex items-center bg-white/[0.04] border border-white/10 rounded-xl px-2.5 py-1.5">
+                        <i class="ph ph-magnifying-glass text-gray-400 text-sm mr-1.5"></i>
+                        <input type="text" id="chat-search-input" placeholder="Search..." class="bg-transparent text-xs text-white placeholder-gray-500 focus:outline-none w-16 sm:w-32 transition-all">
+                    </div>
+                </div>
+            </header>
+
+            <!-- Messages Stream -->
+            <div id="messages-container" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"></div>
+
+            <!-- Reply Preview Bar -->
+            <div id="reply-preview-bar" class="hidden px-4 py-2 bg-slateDark border-t border-accent/30 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-2 truncate">
+                    <i class="ph-bold ph-arrow-bend-up-left text-accent"></i>
+                    <span class="text-gray-400">Replying to <strong id="reply-target-user" class="text-accent">User</strong>:</span>
+                    <span id="reply-target-text" class="text-gray-300 truncate max-w-xs"></span>
+                </div>
+                <button onclick="cancelReply()" class="text-gray-400 hover:text-white"><i class="ph ph-x text-sm"></i></button>
+            </div>
+
+            <!-- Message Input Bar -->
+            <div class="p-3.5 sm:p-4 bg-obsidian/80 border-t border-white/5">
+                <form id="chat-form" class="flex items-center gap-2.5">
+                    <div class="relative">
+                        <button type="button" id="emoji-picker-btn" class="p-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-gray-300 hover:text-accent icon-hover-pop">
+                            <i class="ph-bold ph-smiley text-xl"></i>
+                        </button>
+                        <div id="emoji-popover" class="hidden absolute bottom-14 left-0 glass-panel p-2.5 rounded-2xl shadow-2xl border border-white/15 grid grid-cols-5 gap-1.5 w-56 z-30">
+                            <button type="button" class="emoji-btn p-1.5 hover:bg-white/10 rounded-lg text-lg icon-hover-pop">🚀</button>
+                            <button type="button" class="emoji-btn p-1.5 hover:bg-white/10 rounded-lg text-lg icon-hover-pop">🔥</button>
+                            <button type="button" class="emoji-btn p-1.5 hover:bg-white/10 rounded-lg text-lg icon-hover-pop">⚡</button>
+                            <button type="button" class="emoji-btn p-1.5 hover:bg-white/10 rounded-lg text-lg icon-hover-pop">❤️</button>
+                            <button type="button" class="emoji-btn p-1.5 hover:bg-white/10 rounded-lg text-lg icon-hover-pop">😂</button>
+                            <button type="button" class="emoji-btn p-1.5 hover:bg-white/10 rounded-lg text-lg icon-hover-pop">😎</button>
+                            <button type="button" class="emoji-btn p-1.5 hover:bg-white/10 rounded-lg text-lg icon-hover-pop">👍</button>
+                            <button type="button" class="emoji-btn p-1.5 hover:bg-white/10 rounded-lg text-lg icon-hover-pop">✨</button>
+                            <button type="button" class="emoji-btn p-1.5 hover:bg-white/10 rounded-lg text-lg icon-hover-pop">🙌</button>
+                            <button type="button" class="emoji-btn p-1.5 hover:bg-white/10 rounded-lg text-lg icon-hover-pop">👑</button>
+                        </div>
+                    </div>
+
+                    <input type="text" id="message-input" maxlength="800" placeholder="Type a message or @mention..." autocomplete="off"
+                        class="flex-1 bg-slateDark/90 border border-white/10 focus:border-accent rounded-2xl py-3 px-4 text-sm text-white placeholder-gray-500 focus:outline-none transition-all min-w-0">
+
+                    <button type="submit" class="p-3 sm:px-5 sm:py-3 rounded-2xl bg-accent text-void font-bold shadow-[0_0_20px_rgba(var(--accent-rgb),0.35)] hover:brightness-110 transition-all flex items-center gap-2 shrink-0 cursor-pointer group">
+                        <span class="hidden sm:inline text-xs uppercase tracking-wider">Send</span>
+                        <i class="ph-bold ph-paper-plane-right text-lg group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"></i>
+                    </button>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== OWNER PIN GUARD MODAL ==================== -->
+    <div id="pin-guard-modal" class="hidden fixed inset-0 z-[85] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+        <div class="glass-panel holo-border w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl msg-animate">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <div class="flex items-center gap-2">
+                    <i class="ph-bold ph-lock-key text-amber-400 text-xl animate-float"></i>
+                    <h3 class="font-bold text-white text-base">Owner Lock — Mr Perfect</h3>
+                </div>
+                <button onclick="closeModal('pin-guard-modal')" class="p-1.5 rounded-lg text-gray-400 hover:text-white"><i class="ph ph-x text-lg"></i></button>
+            </div>
+            <p class="text-xs text-gray-300 leading-relaxed">
+                Yeh setting <strong>Mr Perfect Owner PIN</strong> se locked hai taaki koi aur user isse change na kar sake.
+            </p>
+            <form id="pin-guard-form" class="space-y-3">
+                <input type="password" id="pin-guard-input" maxlength="8" placeholder="Enter Owner Secret PIN..." required
+                    class="w-full bg-obsidian border border-amber-400/40 focus:border-amber-400 rounded-xl px-4 py-3 text-sm text-white font-mono tracking-widest focus:outline-none">
+                <button type="submit" class="w-full py-3 rounded-xl bg-amber-400 text-void font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all">Verify & Unlock</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 3. LOCKED SETTINGS MODAL ==================== -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="glass-panel holo-border w-full max-w-md rounded-3xl p-6 space-y-4 shadow-2xl msg-animate max-h-[92dvh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <div class="flex items-center gap-2">
+                    <i class="ph-bold ph-gear text-accent text-xl animate-spin-slow"></i>
+                    <h3 class="font-bold text-white text-base">Mr Perfect Settings (Unlocked)</h3>
+                </div>
+                <button onclick="closeModal('settings-modal')" class="p-1.5 rounded-lg text-gray-400 hover:text-white"><i class="ph ph-x text-lg"></i></button>
+            </div>
+
+            <div class="space-y-3">
+                <div class="flex items-center gap-3.5 bg-obsidian/70 p-3 rounded-2xl border border-white/10">
+                    <div id="settings-dp-preview" class="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-xl overflow-hidden border border-white/20 shrink-0">⚡</div>
+                    <div class="flex-1">
+                        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent text-xs font-semibold cursor-pointer">
+                            <i class="ph-bold ph-image"></i> Change Profile Pic
+                            <input type="file" id="settings-dp-input" accept="image/*" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-gray-400 mb-1">Display Name</label>
+                    <input type="text" id="settings-name-input" maxlength="18" class="w-full bg-obsidian border border-white/10 focus:border-accent rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-gray-400 mb-1">Profile Bio</label>
+                    <input type="text" id="settings-bio-input" maxlength="100" class="w-full bg-obsidian border border-white/10 focus:border-accent rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none">
+                </div>
+            </div>
+
+            <div>
+                <label class="block font-mono text-[10px] uppercase text-gray-400 mb-2">Interface Theme</label>
+                <div class="grid grid-cols-4 gap-2">
+                    <button type="button" onclick="setTheme('cyber')" class="py-2 rounded-xl bg-obsidian border border-[#00F0FF]/50 text-[#00F0FF] text-xs font-semibold hover:bg-[#00F0FF]/10">Cyber</button>
+                    <button type="button" onclick="setTheme('crimson')" class="py-2 rounded-xl bg-obsidian border border-[#FF2A6D]/50 text-[#FF2A6D] text-xs font-semibold hover:bg-[#FF2A6D]/10">Crimson</button>
+                    <button type="button" onclick="setTheme('matrix')" class="py-2 rounded-xl bg-obsidian border border-[#00FF66]/50 text-[#00FF66] text-xs font-semibold hover:bg-[#00FF66]/10">Matrix</button>
+                    <button type="button" onclick="setTheme('solar')" class="py-2 rounded-xl bg-obsidian border border-[#FFB800]/50 text-[#FFB800] text-xs font-semibold hover:bg-[#FFB800]/10">Solar</button>
+                </div>
+            </div>
+
+            <div class="space-y-2 pt-1">
+                <label class="flex items-center justify-between p-2.5 rounded-xl bg-obsidian/60 border border-white/5 cursor-pointer">
+                    <span class="text-xs text-gray-200 flex items-center gap-2"><i class="ph-bold ph-sparkle text-accent"></i> Typing Laser Sparks Animation</span>
+                    <input type="checkbox" id="toggle-sparks" checked class="accent-cyan-400 w-4 h-4">
+                </label>
+                <label class="flex items-center justify-between p-2.5 rounded-xl bg-obsidian/60 border border-white/5 cursor-pointer">
+                    <span class="text-xs text-gray-200 flex items-center gap-2"><i class="ph-bold ph-code text-accent"></i> Matrix Scramble Text Reveal</span>
+                    <input type="checkbox" id="toggle-scramble" checked class="accent-cyan-400 w-4 h-4">
+                </label>
+                <label class="flex items-center justify-between p-2.5 rounded-xl bg-obsidian/60 border border-white/5 cursor-pointer">
+                    <span class="text-xs text-gray-200 flex items-center gap-2"><i class="ph-bold ph-speaker-high text-accent"></i> Futuristic UI Sound Effects</span>
+                    <input type="checkbox" id="toggle-sound" checked class="accent-cyan-400 w-4 h-4">
+                </label>
+                <label class="flex items-center justify-between p-2.5 rounded-xl bg-obsidian/60 border border-white/5 cursor-pointer">
+                    <span class="text-xs text-gray-200 flex items-center gap-2"><i class="ph-bold ph-waveform text-accent"></i> Cyberpunk Ambient Synth Drone</span>
+                    <input type="checkbox" id="toggle-ambient" class="accent-cyan-400 w-4 h-4">
+                </label>
+            </div>
+
+            <button onclick="saveSettings()" class="w-full py-3 rounded-xl bg-accent text-void font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all">Save Settings</button>
+        </div>
+    </div>
+
+    <!-- ==================== 4. MR PERFECT OWNER CONTROL PANEL ==================== -->
+    <div id="admin-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+        <div class="glass-panel holo-border w-full max-w-lg rounded-3xl p-6 shadow-2xl msg-animate">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <i class="ph-bold ph-crown text-amber-400 text-xl animate-float"></i>
+                    <h3 class="font-bold text-white text-base">Mr Perfect — Owner Panel</h3>
+                </div>
+                <button onclick="closeModal('admin-modal')" class="p-1.5 rounded-lg text-gray-400 hover:text-white"><i class="ph ph-x text-lg"></i></button>
+            </div>
+
+            <div class="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
+                <div class="text-xs font-mono text-emeraldSignal flex items-center justify-between bg-emeraldSignal/10 border border-emeraldSignal/30 px-3 py-2 rounded-xl">
+                    <span>● MR PERFECT OWNER ACCESS VERIFIED</span>
+                    <button onclick="lockOwnerSession()" class="underline text-[11px] text-amber-300 hover:text-white">Lock Session</button>
+                </div>
+
+                <!-- Owner Sub-Tabs -->
+                <div class="grid grid-cols-4 gap-1 bg-obsidian p-1 rounded-xl border border-white/10">
+                    <button onclick="switchOwnerSubTab('badges')" id="otab-badges" class="otab-btn py-1.5 rounded-lg text-[11px] font-bold bg-amber-400 text-void">🏷️ Badges</button>
+                    <button onclick="switchOwnerSubTab('mod')" id="otab-mod" class="otab-btn py-1.5 rounded-lg text-[11px] font-bold text-gray-400">🚫 Ban/Warn</button>
+                    <button onclick="switchOwnerSubTab('channels')" id="otab-channels" class="otab-btn py-1.5 rounded-lg text-[11px] font-bold text-gray-400">📡 Channels</button>
+                    <button onclick="switchOwnerSubTab('security')" id="otab-security" class="otab-btn py-1.5 rounded-lg text-[11px] font-bold text-gray-400">🔐 Security</button>
+                </div>
+
+                <!-- SUB-TAB 1: ASSIGN BADGES & APPROVE SHOP REQUESTS -->
+                <div id="opanel-badges" class="space-y-3">
+                    <div class="font-mono text-[10px] uppercase tracking-wider text-gray-400">Assign Custom Badges or Remove Members</div>
+                    <div id="admin-member-list" class="space-y-2.5"></div>
+                    <div class="pt-2 border-t border-white/10">
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-amber-300 mb-2">Pending Shop Badge Requests</div>
+                        <div id="owner-badge-requests-list" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- SUB-TAB 2: SUSPEND, WARN & MODERATION LOGS -->
+                <div id="opanel-mod" class="hidden space-y-3">
+                    <div class="p-3 rounded-2xl bg-obsidian/80 border border-white/10 space-y-2.5">
+                        <div class="font-mono text-[10px] uppercase text-rose-400 font-bold">Suspend, Unsuspend or Warn Member (Server Saved)</div>
+                        <select id="mod-target-select" class="w-full bg-slateDark border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"></select>
+                        <select id="mod-duration-select" class="w-full bg-slateDark border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                            <option value="2">Suspend for 2 Hours</option>
+                            <option value="24" selected>Suspend for 24 Hours (1 Day)</option>
+                            <option value="72">Suspend for 3 Days</option>
+                            <option value="168">Suspend for 7 Days</option>
+                            <option value="0">✅ Lift Suspension / Unban Now</option>
+                        </select>
+                        <input type="text" id="mod-reason-input" placeholder="Enter warning or suspension reason..." class="w-full bg-slateDark border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                        <div class="flex gap-2">
+                            <button onclick="ownerSendWarning()" class="flex-1 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 text-xs font-bold">⚠️ Send Mail Warning</button>
+                            <button onclick="ownerSuspendMember()" class="flex-1 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-bold">🚫 Apply Ban/Unban</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-mono text-[10px] uppercase text-gray-400 mb-1.5">Flagged Word & Spam Logs</div>
+                        <div id="owner-mod-logs" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                    </div>
+                </div>
+
+                <!-- SUB-TAB 3: MANAGE & DELETE CHANNELS + UPDATE TIMER -->
+                <div id="opanel-channels" class="hidden space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="font-mono text-[10px] uppercase text-gray-400">Active Channels</span>
+                        <button onclick="closeModal('admin-modal'); openCreateChannelModal();" class="px-2.5 py-1 rounded-lg bg-accent text-void font-bold text-[10px]">+ New Channel</button>
+                    </div>
+                    <div id="owner-channels-manage-list" class="space-y-1.5"></div>
+
+                    <div class="pt-3 border-t border-white/10 space-y-2">
+                        <div class="font-mono text-[10px] uppercase text-amber-300">Set Mailbox Update Countdown</div>
+                        <input type="text" id="owner-timer-title-input" placeholder="Update title (e.g. Mr Perfect v3.0)" class="w-full bg-obsidian border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
+                        <div class="flex gap-2">
+                            <select id="owner-timer-hours-select" class="flex-1 bg-obsidian border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
+                                <option value="24">24 Hours</option>
+                                <option value="72">3 Days</option>
+                                <option value="120" selected>5 Days</option>
+                                <option value="0">Hide Timer</option>
+                            </select>
+                            <button onclick="ownerSaveCountdown()" class="px-4 py-2 rounded-xl bg-amber-400 text-void font-bold text-xs">Set Timer</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB-TAB 4: SUPABASE CLOUD & OWNER PIN -->
+                <div id="opanel-security" class="hidden space-y-3">
+                    <button onclick="closeModal('admin-modal'); document.getElementById('open-cloud-btn').click();" class="w-full py-2.5 px-3 rounded-xl bg-emeraldSignal/15 hover:bg-emeraldSignal/25 border border-emeraldSignal/30 text-emeraldSignal text-xs font-bold flex items-center justify-center gap-2">
+                        <i class="ph-bold ph-database"></i> Configure Supabase Live Database
+                    </button>
+                    <div class="p-3 rounded-2xl bg-obsidian/80 border border-white/10 space-y-2">
+                        <div class="font-mono text-[10px] uppercase text-amber-300">Change Mr Perfect Owner Secret PIN</div>
+                        <div class="flex gap-2">
+                            <input type="password" id="new-admin-pin" maxlength="8" placeholder="New Secret PIN (min 4 chars)..." class="flex-1 bg-slateDark border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none">
+                            <button onclick="updateAdminPin()" class="px-3.5 py-2 rounded-xl bg-amber-400 text-void text-xs font-bold">Update PIN</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 4.5 CREATE CHANNEL MODAL ==================== -->
+    <div id="create-channel-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="glass-panel holo-border w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl msg-animate">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <div class="flex items-center gap-2">
+                    <i class="ph-bold ph-hash text-accent text-xl"></i>
+                    <h3 class="font-bold text-white text-base">Create New Channel</h3>
+                </div>
+                <button onclick="closeModal('create-channel-modal')" class="p-1.5 rounded-lg text-gray-400 hover:text-white"><i class="ph ph-x text-lg"></i></button>
+            </div>
+            <form id="create-channel-form" class="space-y-3">
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-gray-400 mb-1">Channel Name</label>
+                    <input type="text" id="new-channel-name" maxlength="20" placeholder="e.g. vip-lounge" required class="w-full bg-obsidian border border-white/15 focus:border-accent rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-gray-400 mb-1">Description</label>
+                    <input type="text" id="new-channel-desc" maxlength="50" placeholder="What is this room about?" class="w-full bg-obsidian border border-white/15 focus:border-accent rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-accent text-void font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all">Create Channel</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 5. SUPABASE REAL-TIME CLOUD SETUP MODAL ==================== -->
+    <div id="cloud-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+        <div class="glass-panel holo-border w-full max-w-lg rounded-3xl p-6 space-y-4 shadow-2xl msg-animate max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <div class="flex items-center gap-2">
+                    <i class="ph-bold ph-database text-emeraldSignal text-xl animate-float"></i>
+                    <h3 class="font-bold text-white text-base">Supabase Live Database (Owner Locked)</h3>
+                </div>
+                <button onclick="closeModal('cloud-modal')" class="p-1.5 rounded-lg text-gray-400 hover:text-white"><i class="ph ph-x text-lg"></i></button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-gray-400 mb-1">Supabase Project URL</label>
+                    <input type="url" id="sb-url-input" placeholder="https://xyzcompany.supabase.co" class="w-full bg-obsidian border border-white/15 focus:border-emeraldSignal rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none">
+                </div>
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-gray-400 mb-1">Supabase Publishable Key</label>
+                    <input type="text" id="sb-key-input" placeholder="sb_publishable_..." class="w-full bg-obsidian border border-white/15 focus:border-emeraldSignal rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none">
+                </div>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-obsidian/90 border border-white/10 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="font-mono text-[10px] uppercase text-accent">SQL Table Setup (Messages + Members)</span>
+                    <button type="button" onclick="copySupabaseSQL()" class="px-2.5 py-1 rounded-lg bg-accent/15 hover:bg-accent/25 text-accent text-[10px] font-mono font-bold">Copy SQL</button>
+                </div>
+                <pre id="sb-sql-code" class="text-[10px] font-mono text-gray-300 overflow-x-auto whitespace-pre-wrap select-all bg-black/40 p-2.5 rounded-xl border border-white/5">create table if not exists public.mrperfect_members (
+  id text primary key,
+  name text not null,
+  age int default 18,
+  bio text default 'Mr Perfect Member',
+  badge text default '⚡ MEMBER',
+  is_admin boolean default false,
+  avatar text default '⚡',
+  color text default 'from-cyan-400 to-blue-600',
+  dp_url text,
+  suspended_until timestamptz,
+  suspend_reason text,
+  last_seen timestamptz default now()
+);
+alter table public.mrperfect_members enable row level security;
+create policy "Read members" on public.mrperfect_members for select to anon, authenticated using (true);
+create policy "Insert members" on public.mrperfect_members for insert to anon, authenticated with check (true);
+create policy "Update members" on public.mrperfect_members for update to anon, authenticated using (true);
+create policy "Delete members" on public.mrperfect_members for delete to anon, authenticated using (true);
+grant all on table public.mrperfect_members to anon, authenticated, service_role;
+notify pgrst, 'reload schema';</pre>
+            </div>
+
+            <div class="flex gap-2 pt-1">
+                <button type="button" onclick="connectSupabaseCloud()" class="flex-1 py-3 rounded-xl bg-emeraldSignal text-void font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all">Connect Live Cloud</button>
+                <button type="button" onclick="disconnectSupabaseCloud()" class="px-4 py-3 rounded-xl bg-white/5 hover:bg-rose-500/20 text-gray-300 hover:text-rose-300 text-xs font-semibold">Disconnect</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 6. STARS & STAR SHOP MODAL ==================== -->
+    <div id="stars-shop-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+        <div class="glass-panel holo-border w-full max-w-md rounded-3xl p-6 space-y-4 shadow-2xl msg-animate max-h-[90dvh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">⭐</span>
+                    <h3 class="font-bold text-white text-base">Mr Perfect Star Shop</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="modal-star-balance" class="px-2.5 py-1 rounded-xl bg-amber-400/20 text-amber-300 font-mono text-xs font-bold">250 ⭐</span>
+                    <button onclick="closeModal('stars-shop-modal')" class="p-1.5 rounded-lg text-gray-400 hover:text-white"><i class="ph ph-x text-lg"></i></button>
+                </div>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-obsidian/80 border border-white/10 space-y-2 text-xs">
+                <div class="flex justify-between font-mono text-[11px]">
+                    <span class="text-gray-400">Daily Star Earnings (Max 50 ⭐/day)</span>
+                    <span id="daily-stars-earned" class="text-emeraldSignal font-bold">0/50 ⭐</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                    <div id="daily-stars-bar" class="h-full bg-gradient-to-r from-amber-400 to-emeraldSignal transition-all" style="width: 10%"></div>
+                </div>
+                <p class="text-[11px] text-gray-400">Earn +5 ⭐ for every message sent & +5 ⭐ every minute active!</p>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1 bg-obsidian p-1 rounded-xl border border-white/10">
+                <button onclick="switchShopCategory('frames')" id="shop-cat-frames" class="shop-cat-btn py-1.5 rounded-lg text-[11px] font-bold bg-accent text-void">🖼️ Frames</button>
+                <button onclick="switchShopCategory('names')" id="shop-cat-names" class="shop-cat-btn py-1.5 rounded-lg text-[11px] font-bold text-gray-400">🎨 Names</button>
+                <button onclick="switchShopCategory('bubbles')" id="shop-cat-bubbles" class="shop-cat-btn py-1.5 rounded-lg text-[11px] font-bold text-gray-400">💬 Bubbles</button>
+                <button onclick="switchShopCategory('badge')" id="shop-cat-badge" class="shop-cat-btn py-1.5 rounded-lg text-[11px] font-bold text-gray-400">🏷️ Badge</button>
+            </div>
+
+            <div id="shop-items-container" class="space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 7. MEMBER PROFILE POPUP MODAL ==================== -->
+    <div id="member-profile-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="glass-panel holo-border w-full max-w-sm rounded-3xl p-6 text-center space-y-3 shadow-2xl msg-animate">
+            <div id="mp-avatar" class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-3xl shadow-xl overflow-hidden border border-white/20">⚡</div>
+            <div>
+                <h3 id="mp-name" class="font-bold text-lg text-white">Member</h3>
+                <div id="mp-badge" class="inline-block mt-1 px-2.5 py-0.5 rounded-md text-[10px] font-mono bg-accent/20 text-accent">⚡ MEMBER</div>
+            </div>
+            <p id="mp-bio" class="text-xs text-gray-300 bg-obsidian/70 p-3 rounded-2xl border border-white/10">No bio set yet.</p>
+            <div id="mp-actions" class="space-y-2 pt-2"></div>
+            <button onclick="closeModal('member-profile-modal')" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-semibold">Close</button>
+        </div>
+    </div>
+
+    <!-- ==================== 8. EDIT MESSAGE MODAL ==================== -->
+    <div id="edit-msg-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="glass-panel holo-border w-full max-w-md rounded-3xl p-6 space-y-4 shadow-2xl msg-animate">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <h3 class="font-bold text-white text-base">✏️ Edit Message</h3>
+                <button onclick="closeModal('edit-msg-modal')" class="p-1.5 rounded-lg text-gray-400 hover:text-white"><i class="ph ph-x text-lg"></i></button>
+            </div>
+            <textarea id="edit-msg-textarea" rows="3" maxlength="800" class="w-full bg-obsidian border border-white/15 focus:border-accent rounded-2xl p-3.5 text-sm text-white focus:outline-none"></textarea>
+            <div class="flex gap-2">
+                <button onclick="closeModal('edit-msg-modal')" class="flex-1 py-2.5 rounded-xl bg-white/5 text-gray-300 text-xs font-semibold">Cancel</button>
+                <button onclick="saveEditedMessage()" class="flex-1 py-2.5 rounded-xl bg-accent text-void font-bold text-xs">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 1. STATE, CHANNELS & BADGES ====================
+        const CHANNELS = JSON.parse(localStorage.getItem('mrperfect_channels') || 'null') || [
+            { id: 'global-lobby', title: '# global-lobby', desc: 'Swipe right on any message to reply • Hold for options', icon: 'ph-planet', color: 'text-accent', ageGate: 'all' },
+            { id: 'world-u18', title: '# -18-safe-lobby', desc: 'Under-18 Safe Lobby • Clean chat enforced', icon: 'ph-shield-check', color: 'text-emeraldSignal', ageGate: 'u18' },
+            { id: 'world-18plus', title: '# 18plus-lobby', desc: 'Adults 18+ Global Lobby • Open chat', icon: 'ph-fire', color: 'text-rose-400', ageGate: '18plus' },
+            { id: 'tech-zone', title: '# tech-zone', desc: 'Coding, AI & futuristic discussions', icon: 'ph-code', color: 'text-purple-400', ageGate: 'all' }
+        ];
+
+        const PRESET_BADGES = [
+            '👑 MR PERFECT',
+            '🛡️ MOD',
+            '⚡ VIP',
+            '🔥 ELITE',
+            '💎 OG',
+            '⚡ MEMBER'
+        ];
+
+        const SENSITIVE_WORDS = [
+            'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'dick', 'pussy', 'slut',
+            'whore', 'nigger', 'nigga', 'faggot', 'cunt', 'porn', 'sex', 'nude',
+            'madarchod', 'bhenchod', 'bhosdike', 'chutiya', 'gandu', 'randi',
+            'harami', 'kamina', 'lavde', 'laude', 'mc', 'bc', 'mkc', 'bkl'
+        ];
+
+        const SHOP_CATALOG = {
+            frames: [
+                { id: 'frame-gold', label: 'Royal Gold Frame', price: 100, styleClass: 'frame-gold' },
+                { id: 'frame-ice', label: 'Cyber Ice Frame', price: 120, styleClass: 'frame-ice' },
+                { id: 'frame-neon', label: 'Neon Violet Frame', price: 150, styleClass: 'frame-neon' },
+                { id: 'frame-cobra', label: 'Crimson Cobra Frame', price: 220, styleClass: 'frame-cobra' }
+            ],
+            names: [
+                { id: 'name-red', label: 'Crimson Name Glow', price: 80, styleClass: 'name-red' },
+                { id: 'name-blue', label: 'Electric Blue Name', price: 80, styleClass: 'name-blue' },
+                { id: 'name-green', label: 'Matrix Green Name', price: 80, styleClass: 'name-green' },
+                { id: 'name-rainbow', label: 'RGB Rainbow Name', price: 180, styleClass: 'name-rainbow' },
+                { id: 'name-star_shine', label: 'Star Shine Gold Name', price: 240, styleClass: 'name-star_shine' }
+            ],
+            bubbles: [
+                { id: 'bubble-neon', label: 'Cyber Neon Bubble', price: 120, styleClass: 'bubble-neon' },
+                { id: 'bubble-ocean', label: 'Deep Ocean Bubble', price: 120, styleClass: 'bubble-ocean' },
+                { id: 'bubble-gold', label: 'Mr Perfect Gold Bubble', price: 200, styleClass: 'bubble-gold' },
+                { id: 'bubble-cobra', label: 'Crimson Cobra Bubble', price: 250, styleClass: 'bubble-cobra' }
+            ]
+        };
+
+        const state = {
+            user: null,
+            activeChannel: 'global-lobby',
+            activeWhisperUser: null,
+            replyingTo: null,
+            editingMsgId: null,
+            sheetMsgId: null,
+            selectedAvatar: '⚡',
+            selectedColor: 'from-cyan-400 to-blue-600',
+            selectedDpUrl: null,
+            adminPin: localStorage.getItem('mrperfect_owner_pin') || '7777',
+            adminUnlocked: localStorage.getItem('mrperfect_owner_unlocked') === 'true',
+            pendingUnlockAction: null,
+            stars: Number(localStorage.getItem('mrperfect_stars') || 250),
+            dailyStarsEarned: Number(localStorage.getItem('mrperfect_daily_stars') || 0),
+            ownedCosmetics: JSON.parse(localStorage.getItem('mrperfect_owned_cosmetics') || '[]'),
+            equipped: JSON.parse(localStorage.getItem('mrperfect_equipped') || '{"frame":"","name":"","bubble":""}'),
+            badgeRequests: JSON.parse(localStorage.getItem('mrperfect_badge_requests') || '[]'),
+            friendRequests: JSON.parse(localStorage.getItem('mrperfect_friend_reqs') || '[]'),
+            friends: JSON.parse(localStorage.getItem('mrperfect_friends') || '[]'),
+            mailbox: JSON.parse(localStorage.getItem('mrperfect_mailbox') || '[{"id":"m_init","title":"👑 Welcome to Mr Perfect!","body":"Swipe right on any message to reply! All settings are secured with Owner PIN lock.","from":"Mr Perfect System","read":false}]'),
+            modLogs: JSON.parse(localStorage.getItem('mrperfect_mod_logs') || '[]'),
+            updateTimer: JSON.parse(localStorage.getItem('mrperfect_update_timer') || 'null') || {
+                title: 'Mr Perfect v3.0 Mega Drop',
+                targetMs: Date.now() + 120 * 3600 * 1000
+            },
+            settings: {
+                sparks: true,
+                scramble: true,
+                sound: true,
+                ambient: false,
+                theme: 'cyber'
+            },
+            messages: {
+                'global-lobby': [],
+                'world-u18': [],
+                'world-18plus': [],
+                'tech-zone': []
+            },
+            crew: JSON.parse(localStorage.getItem('mrperfect_saved_members') || '[]'),
+            lastRenderFingerprint: ''
+        };
+
+        const syncChannel = new BroadcastChannel('mr_perfect_realtime_bus');
+        let suspendCountdownInterval = null;
+
+        function persistUserSession() {
+            if (state.user) {
+                localStorage.setItem('mrperfect_saved_user', JSON.stringify(state.user));
+            }
+        }
+
+        function persistMembersList() {
+            localStorage.setItem('mrperfect_saved_members', JSON.stringify(state.crew));
+        }
+
+        // ==================== 2. SPAM PROTECTION ENGINE ====================
+        const spamTracker = {
+            timestamps: [],
+            lastText: '',
+            repeatCount: 0,
+            mutedUntil: 0
+        };
+
+        function checkSpamProtection(cleanText) {
+            if (state.adminUnlocked) return { allowed: true };
+            const now = Date.now();
+
+            if (spamTracker.mutedUntil > now) {
+                const secLeft = Math.ceil((spamTracker.mutedUntil - now) / 1000);
+                return { allowed: false, reason: `⏳ Anti-Spam Active! Wait ${secLeft}s before sending again.` };
+            }
+
+            // 1. Rapid flood check: max 4 messages in 6 seconds
+            spamTracker.timestamps = spamTracker.timestamps.filter(t => now - t < 6000);
+            if (spamTracker.timestamps.length >= 4) {
+                spamTracker.mutedUntil = now + 10000;
+                logModSecurity(cleanText, 'SPAM_FLOOD_BLOCKED');
+                return { allowed: false, reason: '🚫 Spamming detected! You are muted for 10 seconds.' };
+            }
+
+            // 2. Duplicate / repeated message check
+            const norm = cleanText.toLowerCase();
+            if (norm === spamTracker.lastText) {
+                spamTracker.repeatCount++;
+                if (spamTracker.repeatCount >= 2) {
+                    spamTracker.mutedUntil = now + 8000;
+                    logModSecurity(cleanText, 'DUPLICATE_SPAM_BLOCKED');
+                    return { allowed: false, reason: '🚫 Do not repeat the same message! Muted for 8s.' };
+                }
+            } else {
+                spamTracker.lastText = norm;
+                spamTracker.repeatCount = 0;
+            }
+
+            // 3. Long character wall spam check (e.g. "aaaaaaaaaaaaaaaaaaaa...")
+            if (/(.)\1{14,}/.test(cleanText)) {
+                logModSecurity(cleanText, 'CHAR_SPAM_BLOCKED');
+                return { allowed: false, reason: '🚫 Character spam blocked!' };
+            }
+
+            spamTracker.timestamps.push(now);
+            return { allowed: true };
+        }
+
+        function logModSecurity(text, action) {
+            if (!state.user) return;
+            state.modLogs.unshift({
+                user: state.user.name,
+                room: getActiveStreamKey(),
+                text: `[${action}] ${text}`,
+                time: getCurrentTime()
+            });
+            localStorage.setItem('mrperfect_mod_logs', JSON.stringify(state.modLogs));
+        }
+
+        // ==================== 3. SERVER-PERSISTED SUSPENSION LOCK ====================
+        function applySuspensionLock(memberObj) {
+            if (!memberObj || !memberObj.suspendedUntil) {
+                document.getElementById('suspend-screen').classList.add('hidden');
+                if (suspendCountdownInterval) clearInterval(suspendCountdownInterval);
+                return false;
+            }
+
+            const endMs = new Date(memberObj.suspendedUntil).getTime();
+            if (isNaN(endMs) || endMs <= Date.now()) {
+                document.getElementById('suspend-screen').classList.add('hidden');
+                if (suspendCountdownInterval) clearInterval(suspendCountdownInterval);
+                return false;
+            }
+
+            // Owner cannot be locked out on their own verified device
+            if (state.adminUnlocked) return false;
+
+            document.getElementById('suspend-user-label').textContent = '@' + memberObj.name;
+            document.getElementById('suspend-reason-text').textContent = memberObj.suspendReason || 'Suspended by Mr Perfect Owner.';
+            document.getElementById('suspend-screen').classList.remove('hidden');
+
+            const tick = () => {
+                const rem = endMs - Date.now();
+                if (rem <= 0) {
+                    document.getElementById('suspend-screen').classList.add('hidden');
+                    clearInterval(suspendCountdownInterval);
+                    return;
+                }
+                const d = Math.floor(rem / (1000 * 60 * 60 * 24));
+                const h = Math.floor((rem / (1000 * 60 * 60)) % 24);
+                const m = Math.floor((rem / (1000 * 60)) % 60);
+                const s = Math.floor((rem / 1000) % 60);
+                document.getElementById('suspend-countdown').textContent =
+                    `${String(d).padStart(2, '0')}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+            };
+
+            tick();
+            if (suspendCountdownInterval) clearInterval(suspendCountdownInterval);
+            suspendCountdownInterval = setInterval(tick, 1000);
+            return true;
+        }
+
+        // ==================== 4. OWNER PIN LOCK SYSTEM ====================
+        function requireOwnerUnlock(actionCallback) {
+            if (state.adminUnlocked) {
+                actionCallback();
+                return;
+            }
+            state.pendingUnlockAction = actionCallback;
+            document.getElementById('pin-guard-input').value = '';
+            document.getElementById('pin-guard-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('pin-guard-input').focus(), 60);
+        }
+
+        document.getElementById('pin-guard-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const entered = document.getElementById('pin-guard-input').value.trim();
+            if (entered === state.adminPin) {
+                state.adminUnlocked = true;
+                localStorage.setItem('mrperfect_owner_unlocked', 'true');
+                if (state.user) {
+                    state.user.isAdmin = true;
+                    state.user.badge = '👑 MR PERFECT';
+                    persistUserSession();
+                    syncSelfMemberToCloud();
+                    updateSelfProfileUI();
+                }
+                closeModal('pin-guard-modal');
+                playSound('join');
+                renderChannels();
+                renderUsers();
+                renderMessages(false, true);
+                showToast('Mr Perfect Owner Unlocked! 👑', 'ph-crown');
+                if (typeof state.pendingUnlockAction === 'function') {
+                    const fn = state.pendingUnlockAction;
+                    state.pendingUnlockAction = null;
+                    fn();
+                }
+            } else {
+                showToast('Access Denied! Wrong Owner PIN.', 'ph-warning');
+            }
+        });
+
+        window.lockOwnerSession = function() {
+            state.adminUnlocked = false;
+            localStorage.removeItem('mrperfect_owner_unlocked');
+            closeModal('admin-modal');
+            renderChannels();
+            renderUsers();
+            renderMessages(false, true);
+            showToast('Owner Session Locked 🔒', 'ph-lock-key');
+        };
+
+        // ==================== 5. SUPABASE REAL-TIME CLOUD (MESSAGES + MEMBERS) ====================
+        const DEFAULT_SUPABASE_URL = 'https://orcsxsbqvtesqqtyxymx.supabase.co';
+        const DEFAULT_SUPABASE_KEY = 'sb_publishable_eO_nQRKfVzW949fRTBGz0Q_i8-5FNoa';
+
+        if (localStorage.getItem('mrperfect_sb_key') === 'sb_publishable_e0_nQRKfVzW949fRTBGz0Q_i8-5FNoa') {
+            localStorage.removeItem('mrperfect_sb_key');
+        }
+
+        let supabaseClient = null;
+        let supabaseRealtimeSub = null;
+        let membersTableAvailable = true;
+
+        function setCloudStatus(connected, label) {
+            const dot = document.getElementById('cloud-status-dot');
+            const text = document.getElementById('cloud-status-text');
+            if (!dot || !text) return;
+            if (connected) {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emeraldSignal animate-ping';
+                text.textContent = label || 'Supabase Live';
+                text.className = 'text-emeraldSignal';
+            } else {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping';
+                text.textContent = label || 'Local Mode';
+                text.className = 'text-amber-400';
+            }
+        }
+
+        // Save/Update current logged-in member (with DP, Name, Badge) to Supabase & Member List
+        async function syncSelfMemberToCloud() {
+            if (!state.user) return;
+
+            // Update local crew list immediately so self & others persist
+            const existingIdx = state.crew.findIndex(m => m.id === state.user.id || m.name.toLowerCase() === state.user.name.toLowerCase());
+            const selfRecord = {
+                id: state.user.id,
+                name: state.user.name,
+                age: state.user.age,
+                bio: state.user.bio || 'Mr Perfect Member',
+                badge: state.user.badge || '⚡ MEMBER',
+                isAdmin: Boolean(state.user.isAdmin),
+                avatar: state.user.avatar || '⚡',
+                color: state.user.color || 'from-cyan-400 to-blue-600',
+                dpUrl: state.user.dpUrl || null,
+                suspendedUntil: state.user.suspendedUntil || null,
+                suspendReason: state.user.suspendReason || null,
+                status: 'Online'
+            };
+
+            if (existingIdx >= 0) {
+                state.crew[existingIdx] = { ...state.crew[existingIdx], ...selfRecord };
+            } else {
+                state.crew.unshift(selfRecord);
+            }
+            persistMembersList();
+            renderUsers();
+
+            if (!supabaseClient || !membersTableAvailable) return;
+            try {
+                const { error } = await supabaseClient.from('mrperfect_members').upsert([{
+                    id: selfRecord.id,
+                    name: selfRecord.name,
+                    age: selfRecord.age,
+                    bio: selfRecord.bio,
+                    badge: selfRecord.badge,
+                    is_admin: selfRecord.isAdmin,
+                    avatar: selfRecord.avatar,
+                    color: selfRecord.color,
+                    dp_url: selfRecord.dpUrl,
+                    suspended_until: selfRecord.suspendedUntil,
+                    suspend_reason: selfRecord.suspendReason,
+                    last_seen: new Date().toISOString()
+                }], { onConflict: 'id' });
+
+                if (error && (error.code === '42P01' || (error.message && error.message.includes('mrperfect_members')))) {
+                    membersTableAvailable = false;
+                }
+            } catch (e) {}
+        }
+
+        // Fetch all saved members (with DP, Name, Badge, Suspension) from Supabase
+        async function loadCloudMembers() {
+            if (!supabaseClient || !membersTableAvailable) return;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('mrperfect_members')
+                    .select('*')
+                    .order('last_seen', { ascending: false })
+                    .limit(100);
+
+                if (error) {
+                    if (error.code === '42P01' || (error.message && error.message.includes('mrperfect_members'))) {
+                        membersTableAvailable = false;
+                    }
+                    return;
+                }
+
+                if (data && Array.isArray(data)) {
+                    const mapped = data.map(row => ({
+                        id: row.id,
+                        name: row.name,
+                        age: row.age || 18,
+                        bio: row.bio || 'Mr Perfect Member',
+                        badge: row.badge || '⚡ MEMBER',
+                        isAdmin: Boolean(row.is_admin),
+                        avatar: row.avatar || '⚡',
+                        color: row.color || 'from-cyan-400 to-blue-600',
+                        dpUrl: row.dp_url || null,
+                        suspendedUntil: row.suspended_until || null,
+                        suspendReason: row.suspend_reason || null,
+                        status: 'Saved Member'
+                    }));
+
+                    // Check if current logged-in user was suspended or badged by Owner
+                    if (state.user) {
+                        const myServerRow = mapped.find(m => m.id === state.user.id || m.name.toLowerCase() === state.user.name.toLowerCase());
+                        if (myServerRow) {
+                            state.user.badge = myServerRow.badge;
+                            state.user.suspendedUntil = myServerRow.suspendedUntil;
+                            state.user.suspendReason = myServerRow.suspendReason;
+                            persistUserSession();
+                            updateSelfProfileUI();
+                            applySuspensionLock(myServerRow);
+                        }
+                    }
+
+                    const oldHash = JSON.stringify(state.crew.map(c => c.id + c.name + c.badge + (c.dpUrl ? '1' : '0') + (c.suspendedUntil || '')));
+                    const newHash = JSON.stringify(mapped.map(c => c.id + c.name + c.badge + (c.dpUrl ? '1' : '0') + (c.suspendedUntil || '')));
+
+                    if (oldHash !== newHash) {
+                        state.crew = mapped;
+                        persistMembersList();
+                        renderUsers();
+                    }
+                }
+            } catch (e) {}
+        }
+
+        // Silent background sync that ONLY re-renders when messages actually change (Zero Flicker!)
+        async function loadCloudHistory() {
+            if (!supabaseClient) return;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('nexus_messages')
+                    .select('*')
+                    .order('created_at', { ascending: true })
+                    .limit(200);
+
+                if (error) throw error;
+
+                if (data) {
+                    const grouped = {};
+                    CHANNELS.forEach(c => { grouped[c.id] = []; });
+                    data.forEach(row => {
+                        if (!grouped[row.channel]) grouped[row.channel] = [];
+                        grouped[row.channel].push({
+                            id: row.id,
+                            senderId: row.sender_id,
+                            sender: row.sender,
+                            badge: row.badge || '',
+                            avatar: row.avatar || '⚡',
+                            color: row.color || 'from-cyan-400 to-blue-600',
+                            dpUrl: row.dp_url || null,
+                            text: row.text,
+                            time: row.time || '',
+                            edited: row.edited || false,
+                            replyTo: row.reply_to || null,
+                            reactions: row.reactions || {}
+                        });
+
+                        // Also harvest member info from messages if members table not yet run
+                        if (!state.crew.some(m => m.id === row.sender_id || m.name.toLowerCase() === row.sender.toLowerCase())) {
+                            state.crew.push({
+                                id: row.sender_id,
+                                name: row.sender,
+                                badge: row.badge || '⚡ MEMBER',
+                                avatar: row.avatar || '⚡',
+                                color: row.color || 'from-cyan-400 to-blue-600',
+                                dpUrl: row.dp_url || null,
+                                bio: 'Mr Perfect Member',
+                                status: 'Member'
+                            });
+                            persistMembersList();
+                            renderUsers();
+                        }
+                    });
+
+                    // Merge into state without overwriting optimistic messages
+                    Object.keys(grouped).forEach(chId => {
+                        if (grouped[chId].length > 0) {
+                            state.messages[chId] = grouped[chId];
+                        }
+                    });
+
+                    // Fingerprint check prevents unnecessary DOM rebuilds -> ZERO FLICKER!
+                    renderMessages(false, false);
+                }
+            } catch (e) {
+                console.warn('Cloud sync warning:', e.message);
+            }
+        }
+
+        async function initSupabase(url, key, silent = false) {
+            if (!url || !key || !window.supabase) return false;
+            try {
+                if (supabaseRealtimeSub && supabaseClient) await supabaseClient.removeChannel(supabaseRealtimeSub);
+
+                supabaseClient = window.supabase.createClient(url, key);
+
+                await loadCloudHistory();
+                await syncSelfMemberToCloud();
+                await loadCloudMembers();
+
+                supabaseRealtimeSub = supabaseClient
+                    .channel('mrperfect_live_all')
+                    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nexus_messages' }, (payload) => {
+                        const row = payload.new;
+                        if (!state.messages[row.channel]) state.messages[row.channel] = [];
+                        if (state.messages[row.channel].some(m => m.id === row.id)) return;
+
+                        state.messages[row.channel].push({
+                            id: row.id,
+                            senderId: row.sender_id,
+                            sender: row.sender,
+                            badge: row.badge || '',
+                            avatar: row.avatar || '⚡',
+                            color: row.color || 'from-cyan-400 to-blue-600',
+                            dpUrl: row.dp_url || null,
+                            text: row.text,
+                            time: row.time || getCurrentTime(),
+                            isSelf: state.user && row.sender_id === state.user.id,
+                            edited: row.edited || false,
+                            replyTo: row.reply_to || null,
+                            reactions: row.reactions || {}
+                        });
+
+                        if (getActiveStreamKey() === row.channel) {
+                            if (!state.user || row.sender_id !== state.user.id) playSound('receive');
+                            renderMessages(true, true);
+                        } else {
+                            showToast(`New message from ${row.sender}`, 'ph-chat-circle-dots');
+                        }
+                    })
+                    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'nexus_messages' }, (payload) => {
+                        const row = payload.new;
+                        const list = state.messages[row.channel];
+                        if (!list) return;
+                        const target = list.find(m => m.id === row.id);
+                        if (target) {
+                            target.reactions = row.reactions || {};
+                            target.text = row.text;
+                            target.edited = row.edited || false;
+                            if (getActiveStreamKey() === row.channel) renderMessages(false, true);
+                        }
+                    })
+                    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'nexus_messages' }, (payload) => {
+                        if (payload.old && payload.old.id) {
+                            Object.keys(state.messages).forEach(k => {
+                                state.messages[k] = state.messages[k].filter(m => m.id !== payload.old.id);
+                            });
+                            renderMessages(false, true);
+                        }
+                    })
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'mrperfect_members' }, () => {
+                        loadCloudMembers();
+                    })
+                    .subscribe();
+
+                localStorage.setItem('mrperfect_sb_url', url);
+                localStorage.setItem('mrperfect_sb_key', key);
+                setCloudStatus(true, 'Supabase Live');
+                if (!silent) showToast('Connected to Supabase Real-Time Cloud!', 'ph-cloud-check');
+                return true;
+            } catch (err) {
+                console.error('Supabase connection error:', err);
+                setCloudStatus(false, 'Key/DB Error');
+                if (!silent) showToast('Supabase Error: ' + (err.message || 'Check Key'), 'ph-warning');
+                return false;
+            }
+        }
+
+        document.getElementById('open-cloud-btn').addEventListener('click', () => {
+            requireOwnerUnlock(() => {
+                document.getElementById('sb-url-input').value = localStorage.getItem('mrperfect_sb_url') || DEFAULT_SUPABASE_URL;
+                document.getElementById('sb-key-input').value = localStorage.getItem('mrperfect_sb_key') || DEFAULT_SUPABASE_KEY;
+                document.getElementById('cloud-modal').classList.remove('hidden');
+            });
+        });
+
+        window.copySupabaseSQL = function() {
+            const sqlText = document.getElementById('sb-sql-code').textContent;
+            const temp = document.createElement('textarea');
+            temp.value = sqlText;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast('SQL Query copied!', 'ph-copy');
+        };
+
+        window.connectSupabaseCloud = async function() {
+            if (!state.adminUnlocked) return;
+            const url = document.getElementById('sb-url-input').value.trim();
+            const key = document.getElementById('sb-key-input').value.trim();
+            if (!url || !key) {
+                showToast('Please enter both Supabase URL and Key', 'ph-warning');
+                return;
+            }
+            const ok = await initSupabase(url, key, false);
+            if (ok) closeModal('cloud-modal');
+        };
+
+        window.disconnectSupabaseCloud = async function() {
+            if (!state.adminUnlocked) return;
+            localStorage.removeItem('mrperfect_sb_url');
+            localStorage.removeItem('mrperfect_sb_key');
+            if (supabaseRealtimeSub && supabaseClient) await supabaseClient.removeChannel(supabaseRealtimeSub);
+            supabaseClient = null;
+            setCloudStatus(false, 'Local Mode');
+            closeModal('cloud-modal');
+            showToast('Disconnected from Supabase Cloud', 'ph-cloud-slash');
+        };
+
+        // ==================== 6. SOUND EFFECTS & AMBIENT SYNTH ====================
+        let synth = null;
+        let ambientLoop = null;
+        let ambientSynth = null;
+        let lastTypeSoundTime = 0;
+
+        function playSound(type = 'send') {
+            if (!state.settings.sound) return;
+            try {
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.005, decay: 0.09, sustain: 0.02, release: 0.1 }
+                    }).toDestination();
+                    synth.volume.value = -13;
+                }
+                if (Tone.context.state !== 'running') Tone.start();
+                if (type === 'send') synth.triggerAttackRelease(['C5', 'G5', 'B5'], '32n');
+                else if (type === 'receive') synth.triggerAttackRelease(['E5', 'B5'], '32n');
+                else if (type === 'join') synth.triggerAttackRelease(['A4', 'C#5', 'E5', 'A5'], '16n');
+                else if (type === 'react') synth.triggerAttackRelease(['G5', 'D6'], '64n');
+                else if (type === 'theme') synth.triggerAttackRelease(['D5', 'A5'], '32n');
+                else if (type === 'type') {
+                    const now = Date.now();
+                    if (now - lastTypeSoundTime > 55) {
+                        lastTypeSoundTime = now;
+                        synth.triggerAttackRelease('C6', '64n');
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function setAmbientMusic(enable) {
+            state.settings.ambient = enable;
+            const btn = document.getElementById('header-ambient-btn');
+            const icon = document.getElementById('header-ambient-icon');
+            const chk = document.getElementById('toggle-ambient');
+            if (chk) chk.checked = enable;
+
+            try {
+                if (enable) {
+                    if (Tone.context.state !== 'running') Tone.start();
+                    if (!ambientSynth) {
+                        const filter = new Tone.Filter(380, 'lowpass').toDestination();
+                        ambientSynth = new Tone.PolySynth(Tone.Synth, {
+                            oscillator: { type: 'sawtooth' },
+                            envelope: { attack: 1.5, decay: 1.0, sustain: 0.6, release: 2.0 }
+                        }).connect(filter);
+                        ambientSynth.volume.value = -24;
+
+                        const chords = [
+                            ['C2', 'G2', 'D3', 'Eb3'],
+                            ['Ab1', 'Eb2', 'Bb2', 'C3'],
+                            ['F1', 'C2', 'G2', 'Ab2'],
+                            ['G1', 'D2', 'A2', 'B2']
+                        ];
+                        let step = 0;
+                        ambientLoop = new Tone.Loop((time) => {
+                            ambientSynth.triggerAttackRelease(chords[step % chords.length], '1m', time);
+                            step++;
+                        }, '1m');
+                    }
+                    Tone.Transport.start();
+                    ambientLoop.start(0);
+                    if (btn) btn.classList.add('text-accent', 'border-accent/50', 'bg-accent/15');
+                    if (icon) icon.classList.add('animate-pulse');
+                    showToast('Cyber Ambient Synth: ON', 'ph-waveform');
+                } else {
+                    if (ambientLoop) ambientLoop.stop();
+                    if (btn) btn.classList.remove('text-accent', 'border-accent/50', 'bg-accent/15');
+                    if (icon) icon.classList.remove('animate-pulse');
+                }
+            } catch (e) {}
+        }
+
+        window.toggleQuickSfx = function() {
+            state.settings.sound = !state.settings.sound;
+            const icon = document.getElementById('header-sfx-icon');
+            const btn = document.getElementById('header-sfx-btn');
+            if (state.settings.sound) {
+                icon.className = 'ph-bold ph-speaker-high text-base';
+                btn.classList.add('text-accent');
+                btn.classList.remove('text-gray-500');
+                playSound('theme');
+                showToast('UI Sound Effects: ON', 'ph-speaker-high');
+            } else {
+                icon.className = 'ph-bold ph-speaker-slash text-base';
+                btn.classList.remove('text-accent');
+                btn.classList.add('text-gray-500');
+                showToast('UI Sound Effects: MUTED', 'ph-speaker-slash');
+            }
+        };
+
+        window.toggleAmbientSynth = function() {
+            setAmbientMusic(!state.settings.ambient);
+        };
+
+        // ==================== 7. UTILITIES & ANIMATIONS ====================
+        function getCurrentTime(offsetMin = 0) {
+            return new Date(Date.now() + offsetMin * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function formatMessageWithMentions(rawText) {
+            const safe = escapeHTML(rawText);
+            return safe.replace(/@([a-zA-Z0-9_]{2,20})/g, '<span class="mention-tag">@$1</span>');
+        }
+
+        function containsSensitiveWord(text) {
+            const clean = text.toLowerCase();
+            return SENSITIVE_WORDS.some(w => new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`, 'i').test(clean));
+        }
+
+        function renderAvatarContent(userObj) {
+            if (userObj && userObj.dpUrl) {
+                return `<img src="${userObj.dpUrl}" alt="DP" class="w-full h-full object-cover">`;
+            }
+            return escapeHTML((userObj && userObj.avatar) || '⚡');
+        }
+
+        function showToast(message, icon = 'ph-info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'glass-panel px-3.5 py-2.5 rounded-2xl border border-accent/40 text-xs text-white shadow-xl flex items-center gap-2 msg-animate';
+            toast.innerHTML = `<i class="ph-bold ${icon} text-accent text-base shrink-0"></i><span>${escapeHTML(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2600);
+        }
+
+        function triggerEdgePulse() {
+            const main = document.getElementById('chat-main');
+            main.classList.remove('screen-pulse');
+            void main.offsetWidth;
+            main.classList.add('screen-pulse');
+        }
+
+        function spawnTypingSparks(inputEl) {
+            if (!state.settings.sparks) return;
+            const rect = inputEl.getBoundingClientRect();
+            const cursorX = Math.min(rect.left + 20 + inputEl.value.length * 7.5, rect.right - 20);
+            const cursorY = rect.top + rect.height / 2;
+
+            for (let i = 0; i < 3; i++) {
+                const spark = document.createElement('div');
+                spark.className = 'typing-spark';
+                const angle = (Math.random() - 0.5) * Math.PI * 1.6;
+                const dist = 16 + Math.random() * 24;
+                spark.style.left = `${cursorX}px`;
+                spark.style.top = `${cursorY}px`;
+                spark.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+                spark.style.setProperty('--dy', `${Math.sin(angle) * dist - 10}px`);
+                document.body.appendChild(spark);
+                setTimeout(() => spark.remove(), 550);
+            }
+        }
+
+        function scrambleRevealText(el, finalText) {
+            if (!state.settings.scramble) {
+                el.innerHTML = formatMessageWithMentions(finalText);
+                return;
+            }
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*';
+            let iteration = 0;
+            const interval = setInterval(() => {
+                el.textContent = finalText.split('').map((char, idx) => {
+                    if (char === ' ') return ' ';
+                    if (idx < iteration) return finalText[idx];
+                    return chars[Math.floor(Math.random() * chars.length)];
+                }).join('');
+                iteration += Math.max(1, finalText.length / 10);
+                if (iteration >= finalText.length) {
+                    el.innerHTML = formatMessageWithMentions(finalText);
+                    clearInterval(interval);
+                }
+            }, 22);
+        }
+
+        function spawnReactionBurst(emoji, x, y) {
+            const el = document.createElement('div');
+            el.className = 'reaction-burst';
+            el.textContent = emoji;
+            el.style.left = `${x - 10}px`;
+            el.style.top = `${y - 10}px`;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 800);
+        }
+
+        window.setTheme = function(themeName) {
+            state.settings.theme = themeName;
+            document.body.setAttribute('data-theme', themeName);
+            localStorage.setItem('mrperfect_theme', themeName);
+            playSound('theme');
+            showToast(`Theme switched to ${themeName.toUpperCase()}`, 'ph-palette');
+        };
+
+        // ==================== 8. T&C GATE, LOGIN & DP UPLOAD ====================
+        function checkTncGate() {
+            const accepted = localStorage.getItem('mrperfect_tnc_accepted');
+            if (!accepted) {
+                document.getElementById('tnc-modal').classList.remove('hidden');
+            }
+        }
+
+        document.getElementById('tnc-agree-check').addEventListener('change', (e) => {
+            document.getElementById('tnc-accept-btn').disabled = !e.target.checked;
+        });
+
+        document.getElementById('tnc-accept-btn').addEventListener('click', () => {
+            localStorage.setItem('mrperfect_tnc_accepted', 'true');
+            document.getElementById('tnc-modal').classList.add('hidden');
+            showToast('Welcome to Mr Perfect! ✅', 'ph-check-circle');
+        });
+
+        function handleImageUpload(fileInput, previewEl, callback) {
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const size = 96; // Compact 96x96 DP so Supabase insert/sync is super fast
+                        canvas.width = size;
+                        canvas.height = size;
+                        const ctx = canvas.getContext('2d');
+                        const minSide = Math.min(img.width, img.height);
+                        ctx.drawImage(img, (img.width - minSide) / 2, (img.height - minSide) / 2, minSide, minSide, 0, 0, size, size);
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                        previewEl.innerHTML = `<img src="${dataUrl}" alt="DP" class="w-full h-full object-cover">`;
+                        callback(dataUrl);
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        handleImageUpload(
+            document.getElementById('login-dp-input'),
+            document.getElementById('login-dp-preview'),
+            (url) => { state.selectedDpUrl = url; }
+        );
+
+        document.querySelectorAll('.avatar-opt').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.avatar-opt').forEach(b => {
+                    b.classList.remove('ring-2', 'ring-white', 'scale-105', 'opacity-100');
+                    b.classList.add('opacity-70');
+                });
+                btn.classList.remove('opacity-70');
+                btn.classList.add('ring-2', 'ring-white', 'scale-105', 'opacity-100');
+                state.selectedAvatar = btn.dataset.avatar;
+                state.selectedColor = btn.dataset.color;
+                state.selectedDpUrl = null;
+                document.getElementById('login-dp-preview').innerHTML = state.selectedAvatar;
+                document.getElementById('login-dp-preview').className = `w-14 h-14 rounded-2xl bg-gradient-to-br ${state.selectedColor} flex items-center justify-center text-2xl shadow-lg overflow-hidden shrink-0 border border-white/20`;
+            });
+        });
+
+        function enterWorkspace(isInitialLogin = false) {
+            if (!state.user) return;
+            if (state.adminUnlocked) {
+                state.user.isAdmin = true;
+                state.user.badge = '👑 MR PERFECT';
+            }
+
+            updateSelfProfileUI();
+            updateStarsUI();
+
+            const authScreen = document.getElementById('auth-screen');
+            if (isInitialLogin) {
+                authScreen.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => authScreen.classList.add('hidden'), 350);
+                playSound('join');
+            } else {
+                authScreen.classList.add('hidden');
+            }
+            document.getElementById('app-workspace').classList.remove('hidden');
+
+            renderChannels();
+            renderUsers();
+            renderMailbox();
+            renderRequests();
+            renderMessages(false, true);
+
+            const activeUrl = localStorage.getItem('mrperfect_sb_url') || DEFAULT_SUPABASE_URL;
+            const activeKey = localStorage.getItem('mrperfect_sb_key') || DEFAULT_SUPABASE_KEY;
+            initSupabase(activeUrl, activeKey, true);
+        }
+
+        document.getElementById('auth-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('username-input').value.trim();
+            const age = parseInt(document.getElementById('userage-input').value, 10);
+            const bio = document.getElementById('userbio-input').value.trim() || 'Mr Perfect Member';
+            if (!name || isNaN(age) || age < 5 || age > 120) {
+                showToast('Please enter valid username & age (5–120)!', 'ph-warning');
+                return;
+            }
+
+            // Deterministic ID by username so re-logging in keeps the exact same profile & badge
+            const cleanId = 'usr_' + name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+
+            state.user = {
+                id: cleanId,
+                name,
+                age,
+                bio,
+                badge: state.adminUnlocked ? '👑 MR PERFECT' : '⚡ MEMBER',
+                isAdmin: state.adminUnlocked,
+                avatar: state.selectedAvatar,
+                color: state.selectedColor,
+                dpUrl: state.selectedDpUrl
+            };
+
+            persistUserSession();
+            enterWorkspace(true);
+        });
+
+        function updateSelfProfileUI() {
+            if (!state.user) return;
+            const nameEl = document.getElementById('self-name');
+            nameEl.textContent = state.user.name;
+            nameEl.className = `font-bold text-xs text-white truncate group-hover:text-accent transition-colors ${state.equipped.name || ''}`;
+            document.getElementById('self-sub-info').textContent = `Online • Age ${state.user.age} Locked`;
+
+            const badgePill = document.getElementById('self-badge-pill');
+            badgePill.textContent = state.user.badge;
+            if (state.user.isAdmin) {
+                badgePill.className = 'px-1.5 py-0.2 rounded text-[9px] font-mono admin-crown-badge shadow-md';
+            } else {
+                badgePill.className = 'px-1.5 py-0.2 rounded text-[9px] font-mono bg-accent/20 text-accent border border-accent/30';
+            }
+
+            const av = document.getElementById('self-avatar');
+            av.innerHTML = renderAvatarContent(state.user);
+            av.className = `w-9 h-9 rounded-xl bg-gradient-to-br ${state.user.color} flex items-center justify-center text-base shadow-md shrink-0 overflow-hidden ${state.equipped.frame || (state.user.isAdmin ? 'ring-2 ring-amber-400' : 'border border-white/15')}`;
+        }
+
+        // ==================== 9. SIDEBAR TABS, CHANNELS & MEMBER LIST (WITH DELETE) ====================
+        window.switchSidebarTab = function(tabName) {
+            ['rooms', 'find', 'requests', 'mail'].forEach(t => {
+                document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tabName);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                if (t === tabName) {
+                    btn.className = 'sb-tab py-2 rounded-xl text-[11px] font-bold bg-accent/20 text-accent border border-accent/30 flex items-center justify-center gap-1 relative';
+                } else {
+                    btn.className = 'sb-tab py-2 rounded-xl text-[11px] font-bold text-gray-400 hover:text-white flex items-center justify-center gap-1 relative';
+                }
+            });
+            if (tabName === 'find') renderFindMembers();
+            if (tabName === 'requests') renderRequests();
+            if (tabName === 'mail') renderMailbox();
+        };
+
+        function renderChannels() {
+            const list = document.getElementById('channel-list');
+            list.innerHTML = CHANNELS.map(ch => {
+                const isActive = !state.activeWhisperUser && state.activeChannel === ch.id;
+                const age = state.user ? state.user.age : 18;
+                const isLockedByAge = !state.adminUnlocked && (
+                    (ch.ageGate === 'u18' && age >= 18) ||
+                    (ch.ageGate === '18plus' && age < 18)
+                );
+                const canDelete = state.adminUnlocked && ch.id !== 'global-lobby';
+
+                return `
+                    <div class="flex items-center gap-1">
+                        <button onclick="switchChannel('${ch.id}')" class="flex-1 flex items-center justify-between px-3 py-2.5 rounded-2xl border transition-all text-left group ${isLockedByAge ? 'opacity-50' : ''} ${isActive ? 'bg-accent/15 border-accent/40 text-white' : 'border-transparent hover:bg-white/[0.04] text-gray-400 hover:text-gray-200'}">
+                            <div class="flex items-center gap-2.5 truncate">
+                                <i class="ph-bold ${ch.icon} ${ch.color} text-base shrink-0 group-hover:scale-110 transition-transform"></i>
+                                <span class="font-semibold text-xs truncate">${escapeHTML(ch.id)}</span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                ${isLockedByAge ? '<i class="ph-bold ph-lock text-xs text-rose-400"></i>' : ''}
+                                ${isActive ? '<span class="w-2 h-2 rounded-full bg-accent animate-ping"></span>' : ''}
+                            </div>
+                        </button>
+                        ${canDelete ? `<button onclick="deleteChannel('${ch.id}')" title="Delete Channel" class="p-2 rounded-xl text-rose-400 hover:bg-rose-500/20 transition-colors"><i class="ph-bold ph-trash text-sm"></i></button>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.switchChannel = function(channelId) {
+            const ch = CHANNELS.find(c => c.id === channelId);
+            if (!ch) return;
+
+            const age = state.user ? state.user.age : 18;
+            if (!state.adminUnlocked) {
+                if (ch.ageGate === 'u18' && age >= 18) {
+                    showToast('Only Under-18 members can enter -18 Safe Lobby!', 'ph-shield-warning');
+                    return;
+                }
+                if (ch.ageGate === '18plus' && age < 18) {
+                    showToast('You must be 18+ to enter 18+ Global Lobby!', 'ph-warning');
+                    return;
+                }
+            }
+
+            state.activeWhisperUser = null;
+            state.activeChannel = channelId;
+            document.getElementById('current-channel-title').textContent = ch.title;
+            document.getElementById('current-channel-desc').textContent = ch.desc;
+            renderChannels();
+            renderUsers();
+            renderMessages(false, true);
+            closeMobileSidebar();
+            playSound('theme');
+        };
+
+        window.openCreateChannelModal = function() {
+            requireOwnerUnlock(() => {
+                document.getElementById('create-channel-modal').classList.remove('hidden');
+                document.getElementById('new-channel-name').focus();
+            });
+        };
+
+        document.getElementById('open-create-channel-btn').addEventListener('click', openCreateChannelModal);
+
+        document.getElementById('create-channel-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!state.adminUnlocked) return;
+            const rawName = document.getElementById('new-channel-name').value.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-').replace(/-+/g, '-');
+            const desc = document.getElementById('new-channel-desc').value.trim() || 'Mr Perfect official room';
+            if (!rawName) return;
+            if (CHANNELS.some(c => c.id === rawName)) {
+                showToast('Channel already exists!', 'ph-warning');
+                return;
+            }
+            const newCh = {
+                id: rawName,
+                title: `# ${rawName}`,
+                desc,
+                icon: 'ph-planet',
+                color: 'text-emeraldSignal',
+                ageGate: 'all'
+            };
+            CHANNELS.push(newCh);
+            state.messages[rawName] = [];
+            localStorage.setItem('mrperfect_channels', JSON.stringify(CHANNELS));
+            syncChannel.postMessage({ type: 'CHANNEL_SYNC', channels: CHANNELS });
+            document.getElementById('new-channel-name').value = '';
+            document.getElementById('new-channel-desc').value = '';
+            closeModal('create-channel-modal');
+            switchChannel(rawName);
+            showToast(`Channel #${rawName} created!`, 'ph-check-circle');
+        });
+
+        window.deleteChannel = function(chId) {
+            if (!state.adminUnlocked) {
+                requireOwnerUnlock(() => deleteChannel(chId));
+                return;
+            }
+            if (chId === 'global-lobby') {
+                showToast('Main global-lobby cannot be deleted!', 'ph-warning');
+                return;
+            }
+            const idx = CHANNELS.findIndex(c => c.id === chId);
+            if (idx === -1) return;
+            CHANNELS.splice(idx, 1);
+            delete state.messages[chId];
+            localStorage.setItem('mrperfect_channels', JSON.stringify(CHANNELS));
+            syncChannel.postMessage({ type: 'CHANNEL_SYNC', channels: CHANNELS });
+            if (state.activeChannel === chId) switchChannel('global-lobby');
+            else renderChannels();
+            if (!document.getElementById('admin-modal').classList.contains('hidden')) {
+                renderOwnerChannelsList();
+            }
+            showToast(`Channel #${chId} deleted!`, 'ph-trash');
+        };
+
+        // Saved Member List with DP, Name, Badge & Delete Member Option
+        function renderUsers() {
+            const list = document.getElementById('users-list');
+            const countEl = document.getElementById('online-count');
+
+            // Ensure current user is always visible in saved members list
+            const allMembers = [...state.crew];
+            if (state.user && !allMembers.some(m => m.id === state.user.id)) {
+                allMembers.unshift(state.user);
+            }
+            if (countEl) countEl.textContent = allMembers.length;
+
+            list.innerHTML = allMembers.map(member => {
+                const isSelf = state.user && member.id === state.user.id;
+                const isActive = state.activeWhisperUser && state.activeWhisperUser.id === member.id;
+                const isFriend = state.friends.includes(member.id);
+                const canDeleteMember = state.adminUnlocked && !isSelf;
+
+                return `
+                    <div class="flex items-center gap-1">
+                        <button onclick="${isSelf ? `openProfilePopup('${member.id}')` : `startWhisper('${member.id}')`}" class="flex-1 flex items-center justify-between px-3 py-2 rounded-2xl border transition-all text-left group ${isActive ? 'bg-purple-500/20 border-purple-400/50 text-white' : 'border-transparent hover:bg-white/[0.04] text-gray-300'}">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="relative w-8 h-8 rounded-xl bg-gradient-to-br ${member.color || 'from-cyan-400 to-blue-600'} flex items-center justify-center text-sm shrink-0 overflow-hidden border border-white/15">
+                                    ${renderAvatarContent(member)}
+                                    <span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-emeraldSignal ring-1 ring-void"></span>
+                                </div>
+                                <div class="truncate">
+                                    <div class="flex items-center gap-1">
+                                        <span class="font-semibold text-xs truncate">${escapeHTML(member.name)} ${isSelf ? '(You)' : ''}</span>
+                                        ${isFriend ? '<span class="text-[9px] text-emeraldSignal font-mono">● DM</span>' : ''}
+                                    </div>
+                                    <div class="text-[10px] font-mono text-gray-400 truncate">${escapeHTML(member.badge || '⚡ MEMBER')}</div>
+                                </div>
+                            </div>
+                        </button>
+                        <button onclick="openProfilePopup('${member.id}')" title="View Profile" class="p-2 rounded-xl text-gray-400 hover:text-accent hover:bg-white/5">
+                            <i class="ph-bold ph-user-circle text-sm"></i>
+                        </button>
+                        ${canDeleteMember ? `<button onclick="deleteMember('${member.id}')" title="Delete Member" class="p-2 rounded-xl text-rose-400 hover:bg-rose-500/20 transition-colors"><i class="ph-bold ph-trash text-sm"></i></button>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.deleteMember = async function(memberId) {
+            if (!state.adminUnlocked) {
+                requireOwnerUnlock(() => deleteMember(memberId));
+                return;
+            }
+            const target = state.crew.find(m => m.id === memberId);
+            state.crew = state.crew.filter(m => m.id !== memberId);
+            persistMembersList();
+            renderUsers();
+            if (!document.getElementById('admin-modal').classList.contains('hidden')) {
+                renderAdminMembers();
+            }
+
+            if (supabaseClient && membersTableAvailable) {
+                await supabaseClient.from('mrperfect_members').delete().eq('id', memberId);
+            }
+            showToast(`Member ${target ? target.name : ''} deleted from list! 🗑️`, 'ph-trash');
+        };
+
+        function renderFindMembers() {
+            const q = (document.getElementById('find-member-input').value || '').toLowerCase().trim();
+            const container = document.getElementById('find-members-list');
+            const filtered = state.crew.filter(m => (!state.user || m.id !== state.user.id) && m.name.toLowerCase().includes(q));
+            container.innerHTML = filtered.length === 0
+                ? `<div class="p-4 text-center text-xs text-gray-500">No other members found yet.</div>`
+                : filtered.map(m => {
+                    const isFriend = state.friends.includes(m.id);
+                    return `
+                        <div class="p-2.5 rounded-2xl bg-obsidian/80 border border-white/10 flex items-center justify-between gap-2">
+                            <div onclick="openProfilePopup('${m.id}')" class="flex items-center gap-2 min-w-0 cursor-pointer">
+                                <div class="w-8 h-8 rounded-xl bg-gradient-to-br ${m.color} flex items-center justify-center text-sm shrink-0 overflow-hidden">${renderAvatarContent(m)}</div>
+                                <div class="truncate">
+                                    <div class="text-xs font-bold text-white truncate">${escapeHTML(m.name)}</div>
+                                    <div class="text-[10px] font-mono text-accent">${escapeHTML(m.badge)}</div>
+                                </div>
+                            </div>
+                            <button onclick="sendFriendRequestTo('${m.id}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold ${isFriend ? 'bg-emeraldSignal/20 text-emeraldSignal' : 'bg-accent text-void'}">
+                                ${isFriend ? 'Chat' : '+ Add'}
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+        }
+
+        document.getElementById('find-member-input').addEventListener('input', renderFindMembers);
+
+        window.sendQuickFriendReq = function() {
+            const val = document.getElementById('find-member-input').value.replace(/^@/, '').trim();
+            if (!val) {
+                showToast('Type a username first!', 'ph-warning');
+                return;
+            }
+            const found = state.crew.find(m => m.name.toLowerCase() === val.toLowerCase());
+            if (found) sendFriendRequestTo(found.id);
+            else showToast(`Friend request sent to @${val}! 📩`, 'ph-paper-plane-tilt');
+            document.getElementById('find-member-input').value = '';
+        };
+
+        window.sendFriendRequestTo = function(memberId) {
+            const member = state.crew.find(m => m.id === memberId);
+            if (!member) return;
+            if (state.friends.includes(memberId)) {
+                startWhisper(memberId);
+                return;
+            }
+            state.friends.push(memberId);
+            localStorage.setItem('mrperfect_friends', JSON.stringify(state.friends));
+            renderUsers();
+            renderFindMembers();
+            showToast(`Connected with ${member.name}! Private DM unlocked.`, 'ph-handshake');
+        };
+
+        function renderRequests() {
+            const container = document.getElementById('incoming-requests-list');
+            const badge = document.getElementById('req-count-badge');
+            badge.textContent = state.friendRequests.length;
+            badge.classList.toggle('hidden', state.friendRequests.length === 0);
+
+            if (state.friendRequests.length === 0) {
+                container.innerHTML = `<div class="p-4 text-center text-xs text-gray-500 bg-obsidian/50 rounded-2xl border border-white/5">No pending friend requests.</div>`;
+                return;
+            }
+            container.innerHTML = state.friendRequests.map((req, idx) => `
+                <div class="p-3 rounded-2xl bg-obsidian/80 border border-white/10 flex items-center justify-between gap-2">
+                    <div class="text-xs font-bold text-white">@${escapeHTML(req.from)}</div>
+                    <div class="flex gap-1">
+                        <button onclick="acceptRequest(${idx})" class="px-2.5 py-1 rounded-lg bg-emeraldSignal text-void font-bold text-[11px]">Accept</button>
+                        <button onclick="rejectRequest(${idx})" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[11px]">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        window.acceptRequest = function(idx) {
+            const req = state.friendRequests[idx];
+            if (req && req.id) state.friends.push(req.id);
+            state.friendRequests.splice(idx, 1);
+            localStorage.setItem('mrperfect_friends', JSON.stringify(state.friends));
+            localStorage.setItem('mrperfect_friend_reqs', JSON.stringify(state.friendRequests));
+            renderRequests();
+            renderUsers();
+            showToast('Request accepted!', 'ph-check');
+        };
+
+        window.rejectRequest = function(idx) {
+            state.friendRequests.splice(idx, 1);
+            localStorage.setItem('mrperfect_friend_reqs', JSON.stringify(state.friendRequests));
+            renderRequests();
+        };
+
+        window.openProfilePopup = function(memberId) {
+            let target = null;
+            const isSelf = state.user && state.user.id === memberId;
+            if (isSelf) target = state.user;
+            else target = state.crew.find(m => m.id === memberId);
+            if (!target) return;
+
+            const av = document.getElementById('mp-avatar');
+            av.innerHTML = renderAvatarContent(target);
+            av.className = `w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br ${target.color} flex items-center justify-center text-3xl shadow-xl overflow-hidden ${isSelf ? (state.equipped.frame || 'border border-white/20') : 'border border-white/20'}`;
+
+            const nameEl = document.getElementById('mp-name');
+            nameEl.textContent = target.name;
+            nameEl.className = `font-bold text-lg text-white ${isSelf ? (state.equipped.name || '') : ''}`;
+
+            document.getElementById('mp-badge').textContent = target.badge || '⚡ MEMBER';
+            document.getElementById('mp-bio').textContent = target.bio || 'Mr Perfect Member';
+
+            const actions = document.getElementById('mp-actions');
+            if (isSelf) {
+                actions.innerHTML = `<button onclick="closeModal('member-profile-modal'); document.getElementById('open-stars-btn').click();" class="w-full py-2.5 rounded-xl bg-accent text-void font-bold text-xs">Customize in Star Shop ⭐</button>`;
+            } else {
+                actions.innerHTML = `<button onclick="closeModal('member-profile-modal'); startWhisper('${target.id}');" class="w-full py-2.5 rounded-xl bg-accent text-void font-bold text-xs">💬 Private Message</button>`;
+            }
+
+            document.getElementById('member-profile-modal').classList.remove('hidden');
+        };
+
+        window.startWhisper = function(userId) {
+            const target = state.crew.find(u => u.id === userId);
+            if (!target) return;
+            state.activeWhisperUser = target;
+            const dmKey = `dm_${[state.user.id, target.id].sort().join('_')}`;
+            if (!state.messages[dmKey]) state.messages[dmKey] = [];
+            document.getElementById('current-channel-title').textContent = `@ ${target.name}`;
+            document.getElementById('current-channel-desc').textContent = 'Direct Encrypted Message (Cloud Synced)';
+            renderChannels();
+            renderUsers();
+            renderMessages(false, true);
+            closeMobileSidebar();
+        };
+
+        function getActiveStreamKey() {
+            if (state.activeWhisperUser && state.user) {
+                return `dm_${[state.user.id, state.activeWhisperUser.id].sort().join('_')}`;
+            }
+            return state.activeChannel;
+        }
+
+        // ==================== 10. MAILBOX & LIVE UPDATE COUNTDOWN ====================
+        function renderMailbox() {
+            const list = document.getElementById('mailbox-messages-list');
+            const badge = document.getElementById('mail-count-badge');
+            const unread = state.mailbox.filter(m => !m.read).length;
+            badge.textContent = unread;
+            badge.classList.toggle('hidden', unread === 0);
+
+            document.getElementById('mailbox-timer-title').textContent = state.updateTimer.title;
+            const card = document.getElementById('mailbox-timer-card');
+            card.classList.toggle('hidden', !state.updateTimer.targetMs || state.updateTimer.targetMs <= Date.now());
+
+            list.innerHTML = state.mailbox.map((m, idx) => `
+                <div onclick="markMailRead(${idx})" class="p-3 rounded-2xl bg-obsidian/80 border-l-4 ${m.isWarning ? 'border-rose-500' : 'border-accent'} border border-white/10 cursor-pointer space-y-1">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold ${m.isWarning ? 'text-rose-400' : 'text-accent'}">${escapeHTML(m.title)}</span>
+                        ${!m.read ? '<span class="w-2 h-2 rounded-full bg-amber-400"></span>' : ''}
+                    </div>
+                    <p class="text-[11px] text-gray-300 leading-relaxed">${escapeHTML(m.body)}</p>
+                    <div class="text-[9px] font-mono text-gray-500">From: ${escapeHTML(m.from)}</div>
+                </div>
+            `).join('');
+        }
+
+        window.markMailRead = function(idx) {
+            if (state.mailbox[idx]) {
+                state.mailbox[idx].read = true;
+                localStorage.setItem('mrperfect_mailbox', JSON.stringify(state.mailbox));
+                renderMailbox();
+            }
+        };
+
+        setInterval(() => {
+            const clockEl = document.getElementById('mailbox-timer-clock');
+            if (!clockEl || !state.updateTimer.targetMs) return;
+            const rem = state.updateTimer.targetMs - Date.now();
+            if (rem <= 0) {
+                clockEl.textContent = '🎉 UPDATE LIVE!';
+                return;
+            }
+            const d = Math.floor(rem / (1000 * 60 * 60 * 24));
+            const h = Math.floor((rem / (1000 * 60 * 60)) % 24);
+            const m = Math.floor((rem / (1000 * 60)) % 60);
+            const s = Math.floor((rem / 1000) % 60);
+            clockEl.textContent = `${String(d).padStart(2, '0')}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+        }, 1000);
+
+        // ==================== 11. STARS ECONOMY & STAR SHOP ====================
+        function updateStarsUI() {
+            const sbCount = document.getElementById('sidebar-stars-count');
+            const modalBal = document.getElementById('modal-star-balance');
+            const dailyTxt = document.getElementById('daily-stars-earned');
+            const dailyBar = document.getElementById('daily-stars-bar');
+            if (sbCount) sbCount.textContent = state.stars;
+            if (modalBal) modalBal.textContent = `${state.stars} ⭐`;
+            if (dailyTxt) dailyTxt.textContent = `${state.dailyStarsEarned}/50 ⭐`;
+            if (dailyBar) dailyBar.style.width = `${Math.min(100, (state.dailyStarsEarned / 50) * 100)}%`;
+        }
+
+        function awardStars(amount, reason = '') {
+            if (state.dailyStarsEarned >= 50) return;
+            const actual = Math.min(amount, 50 - state.dailyStarsEarned);
+            state.stars += actual;
+            state.dailyStarsEarned += actual;
+            localStorage.setItem('mrperfect_stars', String(state.stars));
+            localStorage.setItem('mrperfect_daily_stars', String(state.dailyStarsEarned));
+            updateStarsUI();
+            if (reason) showToast(`+${actual} ⭐ Earned (${reason})`, 'ph-star');
+        }
+
+        setInterval(() => {
+            if (state.user && !document.hidden) awardStars(5);
+        }, 60000);
+
+        let currentShopCat = 'frames';
+        document.getElementById('open-stars-btn').addEventListener('click', () => {
+            updateStarsUI();
+            switchShopCategory('frames');
+            document.getElementById('stars-shop-modal').classList.remove('hidden');
+        });
+        document.getElementById('open-shop-footer-btn').addEventListener('click', () => {
+            document.getElementById('open-stars-btn').click();
+        });
+
+        window.switchShopCategory = function(cat) {
+            currentShopCat = cat;
+            ['frames', 'names', 'bubbles', 'badge'].forEach(c => {
+                const btn = document.getElementById(`shop-cat-${c}`);
+                if (c === cat) btn.className = 'shop-cat-btn py-1.5 rounded-lg text-[11px] font-bold bg-accent text-void';
+                else btn.className = 'shop-cat-btn py-1.5 rounded-lg text-[11px] font-bold text-gray-400';
+            });
+
+            const container = document.getElementById('shop-items-container');
+            if (cat === 'badge') {
+                container.innerHTML = `
+                    <div class="p-3.5 rounded-2xl bg-obsidian/80 border border-white/10 space-y-3">
+                        <p class="text-xs text-gray-300">Request a custom profile badge for <strong class="text-amber-300">200 ⭐</strong>. Mr Perfect Owner will approve it!</p>
+                        <input type="text" id="custom-shop-badge-input" maxlength="16" placeholder="e.g. 💎 LEGEND" class="w-full bg-slateDark border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none">
+                        <button onclick="submitShopBadgeRequest()" class="w-full py-2.5 rounded-xl bg-amber-400 text-void font-bold text-xs">Request Custom Badge (200 ⭐)</button>
+                    </div>
+                `;
+                return;
+            }
+
+            const items = SHOP_CATALOG[cat] || [];
+            const equipKey = cat === 'frames' ? 'frame' : (cat === 'names' ? 'name' : 'bubble');
+
+            container.innerHTML = items.map(item => {
+                const owned = state.ownedCosmetics.includes(item.id);
+                const isEquipped = state.equipped[equipKey] === item.styleClass;
+                let preview = '';
+                if (cat === 'frames') preview = `<div class="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-sm ${item.styleClass}">⚡</div>`;
+                else if (cat === 'names') preview = `<span class="text-xs ${item.styleClass}">@MrPerfect</span>`;
+                else preview = `<div class="px-2.5 py-1 rounded-xl text-[11px] ${item.styleClass}">Hello!</div>`;
+
+                let btnHTML = '';
+                if (!owned) {
+                    btnHTML = `<button onclick="buyCosmetic('${item.id}', ${item.price})" class="px-3 py-1.5 rounded-xl bg-amber-400 text-void font-bold text-xs">${item.price} ⭐</button>`;
+                } else {
+                    btnHTML = `<button onclick="toggleEquipCosmetic('${equipKey}', '${item.styleClass}')" class="px-3 py-1.5 rounded-xl font-bold text-xs ${isEquipped ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' : 'bg-accent text-void'}">${isEquipped ? 'Unequip' : 'Equip'}</button>`;
+                }
+
+                return `
+                    <div class="p-3 rounded-2xl bg-obsidian/80 border border-white/10 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-16 flex justify-center">${preview}</div>
+                            <div class="text-xs font-bold text-white">${escapeHTML(item.label)}</div>
+                        </div>
+                        ${btnHTML}
+                    </div>
+                `;
+            }).join('');
+        };
+
+        window.buyCosmetic = function(id, price) {
+            if (state.stars < price) {
+                showToast(`Not enough stars! Need ${price} ⭐`, 'ph-warning');
+                return;
+            }
+            state.stars -= price;
+            state.ownedCosmetics.push(id);
+            localStorage.setItem('mrperfect_stars', String(state.stars));
+            localStorage.setItem('mrperfect_owned_cosmetics', JSON.stringify(state.ownedCosmetics));
+            updateStarsUI();
+            switchShopCategory(currentShopCat);
+            playSound('join');
+            showToast('Item purchased! Click Equip to wear it ✨', 'ph-sparkle');
+        };
+
+        window.toggleEquipCosmetic = function(equipKey, styleClass) {
+            state.equipped[equipKey] = state.equipped[equipKey] === styleClass ? '' : styleClass;
+            localStorage.setItem('mrperfect_equipped', JSON.stringify(state.equipped));
+            updateSelfProfileUI();
+            renderMessages(false, true);
+            switchShopCategory(currentShopCat);
+            playSound('theme');
+        };
+
+        window.submitShopBadgeRequest = function() {
+            const val = document.getElementById('custom-shop-badge-input').value.trim();
+            if (val.length < 2) {
+                showToast('Enter at least 2 characters!', 'ph-warning');
+                return;
+            }
+            if (state.stars < 200) {
+                showToast('Need 200 ⭐ for a custom badge request!', 'ph-warning');
+                return;
+            }
+            state.stars -= 200;
+            state.badgeRequests.push({
+                id: 'breq_' + Date.now(),
+                userId: state.user.id,
+                userName: state.user.name,
+                badgeText: val
+            });
+            localStorage.setItem('mrperfect_stars', String(state.stars));
+            localStorage.setItem('mrperfect_badge_requests', JSON.stringify(state.badgeRequests));
+            updateStarsUI();
+            showToast('Custom badge request sent to Mr Perfect Owner! 👑', 'ph-crown');
+        };
+
+        // ==================== 12. ZERO-FLICKER RENDER MESSAGES + SWIPE-TO-REPLY + DELETE ====================
+        function renderMessages(scrambleLast = false, forceRender = false) {
+            const container = document.getElementById('messages-container');
+            const key = getActiveStreamKey();
+            const filterQuery = document.getElementById('chat-search-input').value.toLowerCase().trim();
+            let list = state.messages[key] || [];
+
+            if (filterQuery) {
+                list = list.filter(m => m.text.toLowerCase().includes(filterQuery) || m.sender.toLowerCase().includes(filterQuery));
+            }
+
+            // Compute lightweight fingerprint so background sync NEVER re-renders identical DOM (Eliminates Flicker!)
+            const fingerprint = `${key}|${filterQuery}|${state.adminUnlocked}|${state.equipped.bubble}|${state.equipped.frame}|${state.equipped.name}|` +
+                list.map(m => `${m.id}:${m.text}:${m.edited}:${m.badge}:${JSON.stringify(m.reactions || {})}`).join(';');
+
+            if (!forceRender && fingerprint === state.lastRenderFingerprint) {
+                return;
+            }
+            state.lastRenderFingerprint = fingerprint;
+
+            const wasAtBottom = (container.scrollHeight - container.scrollTop - container.clientHeight) < 80;
+            container.innerHTML = '';
+
+            if (list.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center p-6 opacity-60">
+                        <i class="ph-duotone ph-chats-circle text-5xl text-accent mb-2"></i>
+                        <div class="text-sm font-semibold text-white">No messages in this room yet</div>
+                        <div class="text-xs text-gray-400">Start the conversation & earn +5 ⭐!</div>
+                    </div>
+                `;
+                return;
+            }
+
+            list.forEach((msg, index) => {
+                const isSelf = state.user && (msg.senderId === state.user.id || msg.isSelf);
+                const wrapper = document.createElement('div');
+                wrapper.className = `swipe-msg-row flex items-end gap-2.5 ${scrambleLast && index === list.length - 1 ? 'msg-animate' : ''} ${isSelf ? 'flex-row-reverse' : 'flex-row'}`;
+
+                let liveBadge = msg.badge || '';
+                let isMsgAdmin = Boolean(msg.isAdmin) || (liveBadge && (liveBadge.includes('OWNER') || liveBadge.includes('MR PERFECT')));
+                if (isSelf && state.user) {
+                    liveBadge = state.user.badge;
+                    isMsgAdmin = state.user.isAdmin;
+                } else {
+                    const member = state.crew.find(c => c.id === msg.senderId || c.name === msg.sender);
+                    if (member) {
+                        liveBadge = member.badge;
+                        if (member.badge && (member.badge.includes('OWNER') || member.badge.includes('MR PERFECT'))) isMsgAdmin = true;
+                    }
+                }
+
+                let quoteHTML = '';
+                if (msg.replyTo) {
+                    quoteHTML = `
+                        <div class="mb-1.5 px-2.5 py-1 rounded-lg bg-black/40 border-l-2 border-accent text-[11px] text-gray-400 truncate max-w-full">
+                            <span class="text-accent font-semibold">@${escapeHTML(msg.replyTo.sender)}:</span> ${escapeHTML(msg.replyTo.text)}
+                        </div>
+                    `;
+                }
+
+                let reactionsHTML = '';
+                if (msg.reactions && Object.keys(msg.reactions).length > 0) {
+                    const pills = Object.entries(msg.reactions)
+                        .filter(([, count]) => count > 0)
+                        .map(([emoji, count]) => `
+                            <button onclick="addReaction(event, '${msg.id}', '${emoji}')" class="px-2 py-0.5 rounded-full bg-obsidian/90 border border-white/15 hover:border-accent/50 text-[11px] flex items-center gap-1 shadow-sm transition-transform hover:scale-105">
+                                <span>${emoji}</span>
+                                <span class="font-mono text-[10px] text-gray-300">${count}</span>
+                            </button>
+                        `).join('');
+                    if (pills) reactionsHTML = `<div class="flex flex-wrap gap-1 mt-1 px-1">${pills}</div>`;
+                }
+
+                const equippedBubble = isSelf && state.equipped.bubble ? state.equipped.bubble : '';
+                const bubbleStyle = equippedBubble
+                    ? `${equippedBubble} ${isSelf ? 'rounded-br-sm' : 'rounded-bl-sm'}`
+                    : msg.isWhisper
+                        ? 'glass-bubble-whisper text-white'
+                        : isMsgAdmin
+                            ? `glass-bubble-admin text-white ${isSelf ? 'rounded-br-sm' : 'rounded-bl-sm'}`
+                            : (isSelf ? 'glass-bubble-self text-white rounded-br-sm' : 'glass-bubble-other text-gray-100 rounded-bl-sm');
+
+                const badgeClass = isMsgAdmin
+                    ? 'px-2 py-0.5 rounded text-[9px] font-mono admin-crown-badge'
+                    : 'px-1.5 py-0.2 rounded text-[9px] font-mono bg-accent/15 text-accent border border-accent/30';
+
+                const avatarFrame = isSelf && state.equipped.frame ? state.equipped.frame : (isMsgAdmin ? 'ring-2 ring-amber-400' : 'border border-white/15');
+                const senderNameStyle = isSelf && state.equipped.name ? state.equipped.name : (isMsgAdmin ? 'text-amber-300' : (isSelf ? 'text-accent' : 'text-gray-300'));
+                const canDelete = isSelf || state.adminUnlocked;
+
+                wrapper.innerHTML = `
+                    <div onclick="openProfilePopup('${msg.senderId}')" class="w-8 h-8 rounded-xl bg-gradient-to-br ${msg.color} flex items-center justify-center text-sm shadow-md shrink-0 mb-1 overflow-hidden cursor-pointer ${avatarFrame}">${renderAvatarContent(isSelf && state.user ? state.user : msg)}</div>
+                    <div class="max-w-[82%] sm:max-w-[68%] flex flex-col ${isSelf ? 'items-end' : 'items-start'} group">
+                        <div class="flex items-center gap-1.5 mb-0.5 px-1">
+                            <span onclick="openProfilePopup('${msg.senderId}')" class="text-[11px] font-bold cursor-pointer ${senderNameStyle}">${escapeHTML(msg.sender)}</span>
+                            ${liveBadge ? `<span class="${badgeClass}">${escapeHTML(liveBadge)}</span>` : ''}
+                            <span class="font-mono text-[10px] text-gray-500">${msg.time}${msg.edited ? ' • edited' : ''}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 ${isSelf ? 'flex-row-reverse' : 'flex-row'} max-w-full">
+                            <div class="msg-bubble-box relative px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed break-words ${bubbleStyle}">
+                                ${quoteHTML}
+                                <span class="msg-text-body">${formatMessageWithMentions(msg.text)}</span>
+                            </div>
+                            <!-- Always-accessible Quick Action Pill (Reply + Delete + More) -->
+                            <div class="flex items-center gap-0.5 opacity-80 sm:opacity-40 sm:group-hover:opacity-100 transition-opacity shrink-0">
+                                <button onclick="setReply('${msg.id}')" title="Reply" class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-accent text-xs"><i class="ph-bold ph-arrow-bend-up-left"></i></button>
+                                ${canDelete ? `<button onclick="deleteMessage('${msg.id}')" title="Delete Message" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-gray-400 hover:text-rose-400 text-xs"><i class="ph-bold ph-trash"></i></button>` : ''}
+                                <button onclick="openMsgActionSheet('${msg.id}')" title="More Options" class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white text-xs"><i class="ph-bold ph-dots-three-vertical"></i></button>
+                            </div>
+                        </div>
+                        ${reactionsHTML}
+                    </div>
+                `;
+
+                // WhatsApp-style Swipe Right to Reply + Long Press Action Sheet
+                attachSwipeAndHoldGestures(wrapper, msg.id);
+
+                container.appendChild(wrapper);
+
+                if (scrambleLast && index === list.length - 1) {
+                    const textBody = wrapper.querySelector('.msg-text-body');
+                    if (textBody) scrambleRevealText(textBody, msg.text);
+                }
+            });
+
+            if (wasAtBottom || scrambleLast) {
+                container.scrollTop = container.scrollHeight;
+            }
+        }
+
+        // ==================== 13. WHATSAPP-STYLE SWIPE TO REPLY & LONG PRESS ====================
+        function attachSwipeAndHoldGestures(rowEl, msgId) {
+            let startX = 0;
+            let startY = 0;
+            let currentDx = 0;
+            let swiping = false;
+            let holdTimer = null;
+
+            rowEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1) return;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                currentDx = 0;
+                swiping = false;
+
+                holdTimer = setTimeout(() => {
+                    if (!swiping) {
+                        if (navigator.vibrate) navigator.vibrate(25);
+                        openMsgActionSheet(msgId);
+                    }
+                }, 480);
+            }, { passive: true });
+
+            rowEl.addEventListener('touchmove', (e) => {
+                if (e.touches.length !== 1) return;
+                const dx = e.touches[0].clientX - startX;
+                const dy = e.touches[0].clientY - startY;
+
+                if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+                    clearTimeout(holdTimer);
+                }
+
+                // Swipe right (positive dx) to reply like WhatsApp
+                if (dx > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                    swiping = true;
+                    currentDx = Math.min(dx * 0.65, 68);
+                    rowEl.style.transition = 'none';
+                    rowEl.style.transform = `translateX(${currentDx}px)`;
+                }
+            }, { passive: true });
+
+            rowEl.addEventListener('touchend', () => {
+                clearTimeout(holdTimer);
+                rowEl.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)';
+                rowEl.style.transform = 'translateX(0px)';
+
+                if (swiping && currentDx >= 42) {
+                    if (navigator.vibrate) navigator.vibrate(20);
+                    setReply(msgId);
+                }
+                swiping = false;
+                currentDx = 0;
+            });
+
+            rowEl.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                openMsgActionSheet(msgId);
+            });
+        }
+
+        window.openMsgActionSheet = function(msgId) {
+            const list = state.messages[getActiveStreamKey()] || [];
+            const msg = list.find(m => m.id === msgId);
+            if (!msg) return;
+            state.sheetMsgId = msgId;
+
+            const isSelf = state.user && (msg.senderId === state.user.id || msg.isSelf);
+            document.getElementById('sheet-msg-preview').textContent = `${msg.sender}: ${msg.text}`;
+            document.getElementById('sheet-edit-btn').classList.toggle('hidden', !isSelf);
+            document.getElementById('sheet-delete-btn').classList.toggle('hidden', !(isSelf || state.adminUnlocked));
+
+            document.getElementById('sheet-reply-btn').onclick = () => { closeModal('msg-action-sheet'); setReply(msgId); };
+            document.getElementById('sheet-copy-btn').onclick = () => {
+                const temp = document.createElement('textarea');
+                temp.value = msg.text;
+                document.body.appendChild(temp);
+                temp.select();
+                document.execCommand('copy');
+                document.body.removeChild(temp);
+                closeModal('msg-action-sheet');
+                showToast('Message copied! 📋', 'ph-copy');
+            };
+            document.getElementById('sheet-edit-btn').onclick = () => { closeModal('msg-action-sheet'); openEditMessageModal(msgId); };
+            document.getElementById('sheet-delete-btn').onclick = () => { closeModal('msg-action-sheet'); deleteMessage(msgId); };
+
+            document.getElementById('msg-action-sheet').classList.remove('hidden');
+        };
+
+        window.sheetQuickReact = function(emoji) {
+            if (state.sheetMsgId) {
+                addReaction(null, state.sheetMsgId, emoji);
+            }
+            closeModal('msg-action-sheet');
+        };
+
+        // ==================== 14. MESSAGE ACTIONS (REACT, REPLY, EDIT, DELETE, SEND) ====================
+        window.addReaction = async function(ev, msgId, emoji) {
+            if (ev) spawnReactionBurst(emoji, ev.clientX, ev.clientY);
+            const channelKey = getActiveStreamKey();
+            const list = state.messages[channelKey];
+            if (!list) return;
+            const m = list.find(x => x.id === msgId);
+            if (!m) return;
+            if (!m.reactions) m.reactions = {};
+            m.reactions[emoji] = (m.reactions[emoji] || 0) + 1;
+            playSound('react');
+            renderMessages(false, true);
+
+            if (supabaseClient) {
+                await supabaseClient
+                    .from('nexus_messages')
+                    .update({ reactions: m.reactions })
+                    .eq('id', msgId);
+            }
+        };
+
+        window.setReply = function(msgId) {
+            const list = state.messages[getActiveStreamKey()] || [];
+            const m = list.find(x => x.id === msgId);
+            if (!m) return;
+            state.replyingTo = { sender: m.sender, text: m.text };
+            document.getElementById('reply-target-user').textContent = m.sender;
+            document.getElementById('reply-target-text').textContent = m.text;
+            document.getElementById('reply-preview-bar').classList.remove('hidden');
+            document.getElementById('message-input').focus();
+        };
+
+        window.cancelReply = function() {
+            state.replyingTo = null;
+            document.getElementById('reply-preview-bar').classList.add('hidden');
+        };
+
+        window.openEditMessageModal = function(msgId) {
+            const list = state.messages[getActiveStreamKey()] || [];
+            const m = list.find(x => x.id === msgId);
+            if (!m) return;
+            state.editingMsgId = msgId;
+            document.getElementById('edit-msg-textarea').value = m.text;
+            document.getElementById('edit-msg-modal').classList.remove('hidden');
+        };
+
+        window.saveEditedMessage = async function() {
+            const newText = document.getElementById('edit-msg-textarea').value.trim();
+            if (!newText || !state.editingMsgId) return;
+            const key = getActiveStreamKey();
+            const list = state.messages[key] || [];
+            const m = list.find(x => x.id === state.editingMsgId);
+            if (m) {
+                m.text = newText;
+                m.edited = true;
+                renderMessages(false, true);
+                if (supabaseClient) {
+                    await supabaseClient.from('nexus_messages').update({ text: newText, edited: true }).eq('id', m.id);
+                }
+                showToast('Message edited ✏️', 'ph-pencil-simple');
+            }
+            state.editingMsgId = null;
+            closeModal('edit-msg-modal');
+        };
+
+        window.deleteMessage = async function(msgId) {
+            const key = getActiveStreamKey();
+            state.messages[key] = (state.messages[key] || []).filter(m => m.id !== msgId);
+            renderMessages(false, true);
+            if (supabaseClient) {
+                await supabaseClient.from('nexus_messages').delete().eq('id', msgId);
+            }
+            showToast('Message deleted 🗑️', 'ph-trash');
+        };
+
+        function sendMessage(rawText) {
+            if (!state.user) return;
+            const text = (rawText || '').trim();
+            if (!text) return;
+
+            // Check Suspension lock before sending
+            if (applySuspensionLock(state.user)) {
+                showToast('🚫 Your account is suspended!', 'ph-prohibit');
+                return;
+            }
+
+            // Anti-Spam check
+            const spamCheck = checkSpamProtection(text);
+            if (!spamCheck.allowed) {
+                showToast(spamCheck.reason, 'ph-shield-warning');
+                return;
+            }
+
+            const key = getActiveStreamKey();
+
+            // Age-gated sensitive word filter in -18 room
+            if (containsSensitiveWord(text)) {
+                logModSecurity(text, 'BAD_WORD_FLAGGED');
+                if (key === 'world-u18' && !state.adminUnlocked) {
+                    showToast('🚫 Restricted word blocked in -18 Safe Lobby & logged!', 'ph-shield-warning');
+                    return;
+                }
+            }
+
+            const msgObj = {
+                id: 'msg_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+                senderId: state.user.id,
+                sender: state.user.name,
+                badge: state.user.badge,
+                isAdmin: state.user.isAdmin,
+                avatar: state.user.avatar,
+                color: state.user.color,
+                dpUrl: state.user.dpUrl,
+                text,
+                time: getCurrentTime(),
+                isSelf: true,
+                isWhisper: Boolean(state.activeWhisperUser),
+                replyTo: state.replyingTo,
+                reactions: {}
+            };
+
+            if (!state.messages[key]) state.messages[key] = [];
+            state.messages[key].push(msgObj);
+            cancelReply();
+            playSound('send');
+            triggerEdgePulse();
+            renderMessages(true, true);
+
+            if (text.length >= 3) awardStars(5);
+
+            syncChannel.postMessage({ type: 'PACKET', key, message: { ...msgObj, isSelf: false } });
+
+            if (supabaseClient) {
+                supabaseClient.from('nexus_messages').insert([{
+                    id: msgObj.id,
+                    channel: key,
+                    sender_id: msgObj.senderId,
+                    sender: msgObj.sender,
+                    badge: msgObj.badge || '⚡ MEMBER',
+                    avatar: msgObj.avatar || '⚡',
+                    color: msgObj.color || 'from-cyan-400 to-blue-600',
+                    dp_url: msgObj.dpUrl || null,
+                    text: msgObj.text,
+                    time: msgObj.time,
+                    reply_to: msgObj.replyTo || null,
+                    reactions: {},
+                    edited: false
+                }]).then(({ error }) => {
+                    if (error) {
+                        console.error('Supabase insert error:', error);
+                        setCloudStatus(false, 'Save Error');
+                        showToast('DB Error: ' + error.message, 'ph-warning');
+                    } else {
+                        setCloudStatus(true, 'Supabase Live');
+                    }
+                });
+            }
+        }
+
+        // ==================== 15. LOCKED SETTINGS & OWNER CONTROL PANEL ====================
+        window.closeModal = function(id) {
+            document.getElementById(id).classList.add('hidden');
+        };
+
+        document.getElementById('open-settings-btn').addEventListener('click', () => {
+            requireOwnerUnlock(() => {
+                if (!state.user) return;
+                document.getElementById('settings-name-input').value = state.user.name;
+                document.getElementById('settings-bio-input').value = state.user.bio || '';
+                const preview = document.getElementById('settings-dp-preview');
+                preview.innerHTML = renderAvatarContent(state.user);
+                preview.className = `w-12 h-12 rounded-xl bg-gradient-to-br ${state.user.color} flex items-center justify-center text-xl overflow-hidden border border-white/20 shrink-0`;
+                document.getElementById('toggle-sparks').checked = state.settings.sparks;
+                document.getElementById('toggle-scramble').checked = state.settings.scramble;
+                document.getElementById('toggle-sound').checked = state.settings.sound;
+                document.getElementById('toggle-ambient').checked = state.settings.ambient;
+                document.getElementById('settings-modal').classList.remove('hidden');
+            });
+        });
+
+        let tempSettingsDp = undefined;
+        handleImageUpload(
+            document.getElementById('settings-dp-input'),
+            document.getElementById('settings-dp-preview'),
+            (url) => { tempSettingsDp = url; }
+        );
+
+        window.saveSettings = function() {
+            if (!state.adminUnlocked) return;
+            const newName = document.getElementById('settings-name-input').value.trim();
+            const newBio = document.getElementById('settings-bio-input').value.trim();
+            if (newName) state.user.name = newName;
+            state.user.bio = newBio;
+            if (tempSettingsDp !== undefined) {
+                state.user.dpUrl = tempSettingsDp;
+                tempSettingsDp = undefined;
+            }
+            state.settings.sparks = document.getElementById('toggle-sparks').checked;
+            state.settings.scramble = document.getElementById('toggle-scramble').checked;
+            state.settings.sound = document.getElementById('toggle-sound').checked;
+            const wantAmbient = document.getElementById('toggle-ambient').checked;
+            if (wantAmbient !== state.settings.ambient) setAmbientMusic(wantAmbient);
+
+            const sfxIcon = document.getElementById('header-sfx-icon');
+            if (sfxIcon) sfxIcon.className = state.settings.sound ? 'ph-bold ph-speaker-high text-base' : 'ph-bold ph-speaker-slash text-base';
+
+            persistUserSession();
+            syncSelfMemberToCloud();
+            updateSelfProfileUI();
+            renderMessages(false, true);
+            closeModal('settings-modal');
+            playSound('theme');
+            showToast('Mr Perfect Settings Saved!', 'ph-check-circle');
+        };
+
+        document.getElementById('open-admin-btn').addEventListener('click', () => {
+            requireOwnerUnlock(() => {
+                switchOwnerSubTab('badges');
+                document.getElementById('admin-modal').classList.remove('hidden');
+            });
+        });
+
+        window.switchOwnerSubTab = function(sub) {
+            ['badges', 'mod', 'channels', 'security'].forEach(t => {
+                document.getElementById(`opanel-${t}`).classList.toggle('hidden', t !== sub);
+                const btn = document.getElementById(`otab-${t}`);
+                if (t === sub) btn.className = 'otab-btn py-1.5 rounded-lg text-[11px] font-bold bg-amber-400 text-void';
+                else btn.className = 'otab-btn py-1.5 rounded-lg text-[11px] font-bold text-gray-400';
+            });
+            if (sub === 'badges') {
+                renderAdminMembers();
+                renderOwnerBadgeRequests();
+            } else if (sub === 'mod') {
+                renderOwnerModPanel();
+            } else if (sub === 'channels') {
+                renderOwnerChannelsList();
+            }
+        };
+
+        function renderAdminMembers() {
+            const container = document.getElementById('admin-member-list');
+            const allMembers = [...state.crew];
+            if (state.user && !allMembers.some(m => m.id === state.user.id)) allMembers.unshift(state.user);
+
+            container.innerHTML = allMembers.map(m => {
+                const isSelf = state.user && m.id === state.user.id;
+                return `
+                    <div class="p-3 rounded-2xl bg-obsidian/80 border border-white/10 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <div class="w-7 h-7 rounded-lg bg-gradient-to-br ${m.color || 'from-cyan-400 to-blue-600'} flex items-center justify-center text-xs overflow-hidden shrink-0">${renderAvatarContent(m)}</div>
+                                <span class="text-xs font-bold text-white truncate">${escapeHTML(m.name)}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-400/15 text-amber-300 border border-amber-400/30">${escapeHTML(m.badge)}</span>
+                                ${!isSelf ? `<button onclick="deleteMember('${m.id}')" title="Delete Member" class="p-1.5 rounded-lg bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 text-xs"><i class="ph-bold ph-trash"></i></button>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-1">
+                            ${PRESET_BADGES.map(b => `
+                                <button onclick="assignMemberBadge('${m.id}', '${b}')" class="px-2 py-1 rounded-lg text-[10px] font-mono border transition-all ${m.badge === b ? 'bg-accent text-void font-bold border-accent' : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/15'}">${b}</button>
+                            `).join('')}
+                        </div>
+                        <div class="flex gap-1.5">
+                            <input type="text" id="custom-badge-${m.id}" maxlength="16" placeholder="Custom badge..." class="flex-1 bg-slateDark border border-white/10 rounded-lg px-2.5 py-1 text-[11px] text-white focus:outline-none">
+                            <button onclick="assignCustomBadge('${m.id}')" class="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 text-[11px] font-semibold">Set</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderOwnerBadgeRequests() {
+            const box = document.getElementById('owner-badge-requests-list');
+            if (state.badgeRequests.length === 0) {
+                box.innerHTML = `<div class="text-[11px] text-gray-500">No pending shop badge requests.</div>`;
+                return;
+            }
+            box.innerHTML = state.badgeRequests.map((r, idx) => `
+                <div class="p-2.5 rounded-xl bg-obsidian border border-white/10 flex items-center justify-between gap-2">
+                    <div class="text-xs text-white"><strong>${escapeHTML(r.userName)}</strong> wants <span class="text-amber-300 font-mono">${escapeHTML(r.badgeText)}</span></div>
+                    <div class="flex gap-1">
+                        <button onclick="approveShopBadge(${idx}, true)" class="px-2 py-1 rounded-lg bg-emeraldSignal text-void font-bold text-[10px]">Approve</button>
+                        <button onclick="approveShopBadge(${idx}, false)" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px]">Reject</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        window.approveShopBadge = function(idx, approve) {
+            const req = state.badgeRequests[idx];
+            if (!req) return;
+            if (approve) {
+                assignMemberBadge(req.userId, req.badgeText);
+                showToast(`Badge "${req.badgeText}" approved!`, 'ph-check-circle');
+            } else {
+                state.stars += 200;
+                localStorage.setItem('mrperfect_stars', String(state.stars));
+                updateStarsUI();
+                showToast('Badge rejected & 200 ⭐ refunded.', 'ph-arrow-u-up-left');
+            }
+            state.badgeRequests.splice(idx, 1);
+            localStorage.setItem('mrperfect_badge_requests', JSON.stringify(state.badgeRequests));
+            renderOwnerBadgeRequests();
+        };
+
+        function renderOwnerModPanel() {
+            const sel = document.getElementById('mod-target-select');
+            const targets = state.crew.filter(m => !state.user || m.id !== state.user.id);
+            sel.innerHTML = targets.length === 0
+                ? `<option value="">No other members yet</option>`
+                : targets.map(m => `<option value="${m.id}">${escapeHTML(m.name)} (${escapeHTML(m.badge)})</option>`).join('');
+
+            const logsBox = document.getElementById('owner-mod-logs');
+            if (state.modLogs.length === 0) {
+                logsBox.innerHTML = `<div class="text-[11px] text-gray-500">No flagged words or spam logged yet.</div>`;
+            } else {
+                logsBox.innerHTML = state.modLogs.map(l => `
+                    <div class="p-2 rounded-xl bg-obsidian border-l-2 border-rose-500 text-[11px]">
+                        <div class="flex justify-between text-gray-400"><strong>@${escapeHTML(l.user)}</strong><span>${l.time} in #${escapeHTML(l.room)}</span></div>
+                        <div class="text-rose-300 mt-0.5">"${escapeHTML(l.text)}"</div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        window.ownerSendWarning = function() {
+            const targetId = document.getElementById('mod-target-select').value;
+            const member = state.crew.find(m => m.id === targetId);
+            const reason = document.getElementById('mod-reason-input').value.trim() || 'Follow Mr Perfect community rules.';
+            state.mailbox.unshift({
+                id: 'warn_' + Date.now(),
+                title: `⚠️ Official Warning to @${member ? member.name : 'Member'}`,
+                body: reason,
+                from: 'Mr Perfect Owner',
+                isWarning: true,
+                read: false
+            });
+            localStorage.setItem('mrperfect_mailbox', JSON.stringify(state.mailbox));
+            renderMailbox();
+            document.getElementById('mod-reason-input').value = '';
+            showToast(`Warning sent to ${member ? member.name : 'Member'}!`, 'ph-warning');
+        };
+
+        // Server-Saved Suspension (Remains locked even after refresh!)
+        window.ownerSuspendMember = async function() {
+            const targetId = document.getElementById('mod-target-select').value;
+            const member = state.crew.find(m => m.id === targetId);
+            if (!member) {
+                showToast('Select a valid member first!', 'ph-warning');
+                return;
+            }
+            const hours = parseInt(document.getElementById('mod-duration-select').value, 10);
+            const reason = document.getElementById('mod-reason-input').value.trim() || 'Violation of Mr Perfect rules.';
+
+            if (hours === 0) {
+                member.suspendedUntil = null;
+                member.suspendReason = null;
+                member.badge = '⚡ MEMBER';
+            } else {
+                member.suspendedUntil = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+                member.suspendReason = reason;
+                member.badge = '🚫 SUSPENDED';
+            }
+
+            persistMembersList();
+            renderUsers();
+            renderMessages(false, true);
+
+            if (supabaseClient && membersTableAvailable) {
+                await supabaseClient.from('mrperfect_members').update({
+                    suspended_until: member.suspendedUntil,
+                    suspend_reason: member.suspendReason,
+                    badge: member.badge
+                }).eq('id', member.id);
+            }
+
+            document.getElementById('mod-reason-input').value = '';
+            showToast(hours === 0 ? `✅ ${member.name} unbanned!` : `🚫 ${member.name} suspended for ${hours}h (Saved on Server)!`, hours === 0 ? 'ph-check-circle' : 'ph-prohibit');
+        };
+
+        function renderOwnerChannelsList() {
+            const box = document.getElementById('owner-channels-manage-list');
+            box.innerHTML = CHANNELS.map(ch => `
+                <div class="p-2.5 rounded-xl bg-obsidian border border-white/10 flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-bold text-white">${escapeHTML(ch.title)}</div>
+                        <div class="text-[10px] text-gray-400">${escapeHTML(ch.desc)}</div>
+                    </div>
+                    ${ch.id !== 'global-lobby'
+                        ? `<button onclick="deleteChannel('${ch.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-bold flex items-center gap-1"><i class="ph-bold ph-trash"></i> Delete</button>`
+                        : `<span class="text-[10px] font-mono text-gray-500">Default</span>`}
+                </div>
+            `).join('');
+        }
+
+        window.ownerSaveCountdown = function() {
+            const title = document.getElementById('owner-timer-title-input').value.trim() || 'Mr Perfect Mega Update';
+            const hours = parseInt(document.getElementById('owner-timer-hours-select').value, 10);
+            state.updateTimer = {
+                title,
+                targetMs: hours > 0 ? Date.now() + hours * 3600 * 1000 : 0
+            };
+            localStorage.setItem('mrperfect_update_timer', JSON.stringify(state.updateTimer));
+            renderMailbox();
+            showToast(hours > 0 ? `Countdown set for ${hours}h!` : 'Countdown hidden.', 'ph-timer');
+        };
+
+        window.assignMemberBadge = async function(memberId, newBadge) {
+            if (state.user && state.user.id === memberId) {
+                state.user.badge = newBadge;
+                persistUserSession();
+                updateSelfProfileUI();
+            }
+            const member = state.crew.find(c => c.id === memberId);
+            if (member) member.badge = newBadge;
+            persistMembersList();
+            renderUsers();
+            renderMessages(false, true);
+            renderAdminMembers();
+
+            if (supabaseClient && membersTableAvailable) {
+                await supabaseClient.from('mrperfect_members').update({ badge: newBadge }).eq('id', memberId);
+            }
+            showToast(`Badge updated to ${newBadge}`, 'ph-medal');
+        };
+
+        window.assignCustomBadge = function(memberId) {
+            const inp = document.getElementById(`custom-badge-${memberId}`);
+            const val = (inp.value || '').trim();
+            if (!val) return;
+            assignMemberBadge(memberId, val);
+        };
+
+        window.updateAdminPin = function() {
+            const newPin = document.getElementById('new-admin-pin').value.trim();
+            if (newPin.length < 4) {
+                showToast('PIN must be at least 4 characters', 'ph-warning');
+                return;
+            }
+            state.adminPin = newPin;
+            localStorage.setItem('mrperfect_owner_pin', newPin);
+            document.getElementById('new-admin-pin').value = '';
+            showToast('Mr Perfect Owner PIN updated!', 'ph-lock-key');
+        };
+
+        // ==================== 16. EVENT LISTENERS & EXPORT CHAT ====================
+        const msgInput = document.getElementById('message-input');
+        msgInput.addEventListener('input', () => {
+            spawnTypingSparks(msgInput);
+            playSound('type');
+        });
+
+        document.getElementById('chat-form').addEventListener('submit', e => {
+            e.preventDefault();
+            sendMessage(msgInput.value);
+            msgInput.value = '';
+        });
+
+        document.getElementById('chat-search-input').addEventListener('input', () => renderMessages(false, true));
+
+        document.getElementById('export-chat-btn').addEventListener('click', () => {
+            const key = getActiveStreamKey();
+            const msgs = state.messages[key] || [];
+            const lines = msgs.map(m => `[${m.time}] ${m.sender} (${m.badge || 'Member'}): ${m.text}`);
+            const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `MrPerfect_${key}_chat.txt`;
+            a.click();
+            showToast('Chat exported as .txt! 📥', 'ph-download-simple');
+        });
+
+        const emojiBtn = document.getElementById('emoji-picker-btn');
+        const emojiPopover = document.getElementById('emoji-popover');
+        emojiBtn.addEventListener('click', e => { e.stopPropagation(); emojiPopover.classList.toggle('hidden'); });
+        document.querySelectorAll('.emoji-btn').forEach(b => b.addEventListener('click', () => {
+            msgInput.value += b.textContent;
+            msgInput.focus();
+            emojiPopover.classList.add('hidden');
+        }));
+        document.addEventListener('click', () => emojiPopover.classList.add('hidden'));
+
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('mobile-backdrop');
+        function closeMobileSidebar() { sidebar.classList.add('-translate-x-full'); backdrop.classList.add('hidden'); }
+        document.getElementById('open-sidebar-btn').addEventListener('click', () => { sidebar.classList.remove('-translate-x-full'); backdrop.classList.remove('hidden'); });
+        document.getElementById('close-sidebar-btn').addEventListener('click', closeMobileSidebar);
+        backdrop.addEventListener('click', closeMobileSidebar);
+
+        document.getElementById('copy-invite-btn').addEventListener('click', () => {
+            const temp = document.createElement('input');
+            temp.value = window.location.href;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast('Mr Perfect invite link copied!', 'ph-copy');
+        });
+
+        function performLogout() {
+            state.user = null;
+            state.adminUnlocked = false;
+            localStorage.removeItem('mrperfect_saved_user');
+            localStorage.removeItem('mrperfect_owner_unlocked');
+            document.getElementById('app-workspace').classList.add('hidden');
+            document.getElementById('suspend-screen').classList.add('hidden');
+            const auth = document.getElementById('auth-screen');
+            auth.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        }
+        document.getElementById('logout-btn').addEventListener('click', performLogout);
+        document.getElementById('suspend-logout-btn').addEventListener('click', performLogout);
+
+        syncChannel.onmessage = e => {
+            if (e.data.type === 'PACKET') {
+                if (!state.messages[e.data.key]) state.messages[e.data.key] = [];
+                state.messages[e.data.key].push(e.data.message);
+                if (getActiveStreamKey() === e.data.key) {
+                    playSound('receive');
+                    renderMessages(true, true);
+                } else {
+                    showToast(`New message in ${e.data.key}`, 'ph-chat-circle');
+                }
+            } else if (e.data.type === 'CHANNEL_SYNC') {
+                CHANNELS.length = 0;
+                CHANNELS.push(...e.data.channels);
+                renderChannels();
+            }
+        };
+
+        // Silent background cloud sync every 4s (Zero Flicker due to fingerprint diffing)
+        setInterval(() => {
+            if (state.user && supabaseClient && !document.hidden) {
+                loadCloudHistory();
+                loadCloudMembers();
+            }
+        }, 4000);
+
+        // ==================== 17. BOOT & AUTO-LOGIN ON REFRESH ====================
+        const savedTheme = localStorage.getItem('mrperfect_theme');
+        if (savedTheme) {
+            state.settings.theme = savedTheme;
+            document.body.setAttribute('data-theme', savedTheme);
+        }
+
+        checkTncGate();
+
+        const savedUserJSON = localStorage.getItem('mrperfect_saved_user');
+        if (savedUserJSON) {
+            try {
+                state.user = JSON.parse(savedUserJSON);
+                applySuspensionLock(state.user);
+                enterWorkspace(false);
+            } catch (e) {
+                localStorage.removeItem('mrperfect_saved_user');
+            }
+        }
+    </script>
+</body>
+</html>
