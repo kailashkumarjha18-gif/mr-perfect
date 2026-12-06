@@ -1,0 +1,691 @@
+<!-- ... existing code ... -->
+                    <!-- Star Shop Quick Button -->
+                    <button id="open-shop-footer-btn" title="Star Shop (Frames, Names, Bubbles)" class="p-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 icon-hover-pop">
+                        <i class="ph-bold ph-storefront text-base"></i>
+                    </button>
+                    <!-- Owner Panel Button (Visible ONLY to @Kailash jha) -->
+                    <button id="open-admin-btn" title="Mr Perfect Owner Panel (PIN Locked)" class="hidden p-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 icon-hover-pop">
+                        <i class="ph-bold ph-crown text-base"></i>
+                    </button>
+                    <!-- Locked Settings Button (Visible ONLY to @Kailash jha) -->
+                    <button id="open-settings-btn" title="Settings (Owner PIN Locked)" class="hidden p-2 rounded-xl bg-white/5 hover:bg-white/10 text-accent icon-hover-pop relative">
+                        <i class="ph-bold ph-gear text-base"></i>
+                        <i class="ph-fill ph-lock-key text-[8px] text-amber-400 absolute bottom-1 right-1"></i>
+                    </button>
+                    <button id="logout-btn" title="Logout" class="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-gray-400 hover:text-rose-400 icon-hover-pop">
+<!-- ... existing code ... -->
+    <script>
+        // ==================== 1. STATE, CHANNELS & BADGES ====================
+        const OWNER_CALLSIGN = 'kailash jha';
+
+        function isOwnerAccount(userObj = state.user) {
+            if (!userObj || !userObj.name) return false;
+            return userObj.name.trim().replace(/^@/, '').toLowerCase() === OWNER_CALLSIGN;
+        }
+
+        const CHANNELS = JSON.parse(localStorage.getItem('mrperfect_channels') || 'null') || [
+            { id: 'global-lobby', title: '# global-lobby', desc: 'Swipe right on any message to reply • Hold for options', icon: 'ph-planet', color: 'text-accent', ageGate: 'all' },
+            { id: 'world-u18', title: '# -18-safe-lobby', desc: 'Under-18 Safe Lobby • Clean chat enforced', icon: 'ph-shield-check', color: 'text-emeraldSignal', ageGate: 'u18' },
+            { id: 'world-18plus', title: '# 18plus-lobby', desc: 'Adults 18+ Global Lobby • Open chat', icon: 'ph-fire', color: 'text-rose-400', ageGate: '18plus' },
+            { id: 'tech-zone', title: '# tech-zone', desc: 'Coding, AI & futuristic discussions', icon: 'ph-code', color: 'text-purple-400', ageGate: 'all' }
+        ];
+<!-- ... existing code ... -->
+            crew: JSON.parse(localStorage.getItem('mrperfect_saved_members') || '[]'),
+            deletedMemberIds: JSON.parse(localStorage.getItem('mrperfect_deleted_members') || '{}'),
+            lastRenderFingerprint: '',
+            lastUsersFingerprint: '',
+            lastChannelsFingerprint: ''
+        };
+<!-- ... existing code ... -->
+            // Owner cannot be locked out on their own verified device
+            if (isOwnerAccount() && state.adminUnlocked) return false;
+
+            document.getElementById('suspend-user-label').textContent = '@' + memberObj.name;
+<!-- ... existing code ... -->
+        // ==================== 4. OWNER PIN LOCK SYSTEM (STRICTLY @Kailash jha ONLY) ====================
+        function requireOwnerUnlock(actionCallback) {
+            if (!isOwnerAccount()) {
+                showToast('🚫 Access Denied! Sirf @Kailash jha hi Owner Panel khol sakte hain.', 'ph-lock-key');
+                return;
+            }
+            if (state.adminUnlocked) {
+                actionCallback();
+                return;
+            }
+            state.pendingUnlockAction = actionCallback;
+            document.getElementById('pin-guard-input').value = '';
+            document.getElementById('pin-guard-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('pin-guard-input').focus(), 60);
+        }
+
+        document.getElementById('pin-guard-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!isOwnerAccount()) {
+                closeModal('pin-guard-modal');
+                showToast('🚫 Unauthorized account! Only @Kailash jha can unlock.', 'ph-warning');
+                return;
+            }
+            const entered = document.getElementById('pin-guard-input').value.trim();
+            if (entered === state.adminPin) {
+                state.adminUnlocked = true;
+                localStorage.setItem('mrperfect_owner_unlocked', 'true');
+                if (state.user) {
+                    state.user.isAdmin = true;
+                    state.user.badge = '👑 MR PERFECT';
+                    persistUserSession();
+                    syncSelfMemberToCloud();
+                    updateSelfProfileUI();
+                }
+                closeModal('pin-guard-modal');
+                playSound('join');
+                renderChannels(true);
+                renderUsers(true);
+                renderMessages(false, true);
+                showToast('Welcome Owner @Kailash jha! 👑', 'ph-crown');
+                if (typeof state.pendingUnlockAction === 'function') {
+                    const fn = state.pendingUnlockAction;
+                    state.pendingUnlockAction = null;
+                    fn();
+                }
+            } else {
+                showToast('Access Denied! Wrong Owner PIN.', 'ph-warning');
+            }
+        });
+
+        window.lockOwnerSession = function() {
+            state.adminUnlocked = false;
+            localStorage.removeItem('mrperfect_owner_unlocked');
+            closeModal('admin-modal');
+            renderChannels(true);
+            renderUsers(true);
+            renderMessages(false, true);
+            showToast('Owner Session Locked 🔒', 'ph-lock-key');
+        };
+
+        // ==================== 5. SUPABASE REAL-TIME CLOUD (MESSAGES + MEMBERS + CHANNELS) ====================
+        const DEFAULT_SUPABASE_URL = 'https://orcsxsbqvtesqqtyxymx.supabase.co';
+        const DEFAULT_SUPABASE_KEY = 'sb_publishable_eO_nQRKfVzW949fRTBGz0Q_i8-5FNoa';
+
+        if (localStorage.getItem('mrperfect_sb_key') === 'sb_publishable_e0_nQRKfVzW949fRTBGz0Q_i8-5FNoa') {
+            localStorage.removeItem('mrperfect_sb_key');
+        }
+
+        let supabaseClient = null;
+        let supabaseRealtimeSub = null;
+        let membersTableAvailable = true;
+        let channelsTableAvailable = true;
+<!-- ... existing code ... -->
+        // Save/Update current logged-in member (with DP, Name, Badge) to Supabase & Member List
+        async function syncSelfMemberToCloud() {
+            if (!state.user) return;
+            const ownerFlag = isOwnerAccount(state.user);
+
+            // If this user was previously deleted and is now active/chatting again, clear deleted flag
+            if (state.deletedMemberIds[state.user.id]) {
+                delete state.deletedMemberIds[state.user.id];
+                localStorage.setItem('mrperfect_deleted_members', JSON.stringify(state.deletedMemberIds));
+            }
+
+            const existingIdx = state.crew.findIndex(m => m.id === state.user.id || m.name.toLowerCase() === state.user.name.toLowerCase());
+            const selfRecord = {
+                id: state.user.id,
+                name: state.user.name,
+                age: state.user.age,
+                bio: state.user.bio || 'Mr Perfect Member',
+                badge: ownerFlag ? '👑 MR PERFECT' : (state.user.badge || '⚡ MEMBER'),
+                isAdmin: ownerFlag,
+                avatar: state.user.avatar || '⚡',
+                color: state.user.color || 'from-cyan-400 to-blue-600',
+                dpUrl: state.user.dpUrl || null,
+                suspendedUntil: state.user.suspendedUntil || null,
+                suspendReason: state.user.suspendReason || null,
+                status: 'Online'
+            };
+
+            if (existingIdx >= 0) {
+                state.crew[existingIdx] = { ...state.crew[existingIdx], ...selfRecord };
+            } else {
+                state.crew.unshift(selfRecord);
+            }
+            persistMembersList();
+            renderUsers();
+
+            if (!supabaseClient || !membersTableAvailable) return;
+            try {
+                const { error } = await supabaseClient.from('mrperfect_members').upsert([{
+                    id: selfRecord.id,
+                    name: selfRecord.name,
+                    age: selfRecord.age,
+                    bio: selfRecord.bio,
+                    badge: selfRecord.badge,
+                    is_admin: selfRecord.isAdmin,
+                    avatar: selfRecord.avatar,
+                    color: selfRecord.color,
+                    dp_url: selfRecord.dpUrl,
+                    suspended_until: selfRecord.suspendedUntil,
+                    suspend_reason: selfRecord.suspendReason,
+                    last_seen: new Date().toISOString()
+                }], { onConflict: 'id' });
+
+                if (error && (error.code === '42P01' || (error.message && error.message.includes('mrperfect_members')))) {
+                    membersTableAvailable = false;
+                }
+            } catch (e) {}
+        }
+
+        // Sync Channels from Supabase so deleted/added channels update across ALL users
+        async function loadCloudChannels() {
+            if (!supabaseClient || !channelsTableAvailable) return;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('mrperfect_channels')
+                    .select('*')
+                    .order('created_at', { ascending: true });
+
+                if (error) {
+                    if (error.code === '42P01' || (error.message && error.message.includes('mrperfect_channels'))) {
+                        channelsTableAvailable = false;
+                    }
+                    return;
+                }
+
+                if (data && data.length > 0) {
+                    const mappedChannels = data.map(r => ({
+                        id: r.id,
+                        title: r.title,
+                        desc: r.description || 'Mr Perfect Channel',
+                        icon: r.icon || 'ph-planet',
+                        color: r.color || 'text-emeraldSignal',
+                        ageGate: r.age_gate || 'all'
+                    }));
+
+                    CHANNELS.length = 0;
+                    CHANNELS.push(...mappedChannels);
+                    localStorage.setItem('mrperfect_channels', JSON.stringify(CHANNELS));
+
+                    // If current active channel was deleted by Owner, kick user back to global-lobby
+                    if (!state.activeWhisperUser && !CHANNELS.some(c => c.id === state.activeChannel)) {
+                        switchChannel('global-lobby');
+                        showToast('Channel was removed by Owner.', 'ph-info');
+                    } else {
+                        renderChannels();
+                    }
+                }
+            } catch (e) {}
+        }
+
+        // Fetch all saved members (with DP, Name, Badge, Suspension) from Supabase
+        async function loadCloudMembers() {
+            if (!supabaseClient || !membersTableAvailable) return;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('mrperfect_members')
+                    .select('*')
+                    .order('last_seen', { ascending: false })
+                    .limit(100);
+
+                if (error) {
+                    if (error.code === '42P01' || (error.message && error.message.includes('mrperfect_members'))) {
+                        membersTableAvailable = false;
+                    }
+                    return;
+                }
+
+                if (data && Array.isArray(data)) {
+                    const mapped = data.map(row => ({
+                        id: row.id,
+                        name: row.name,
+                        age: row.age || 18,
+                        bio: row.bio || 'Mr Perfect Member',
+                        badge: isOwnerAccount({ name: row.name }) ? '👑 MR PERFECT' : (row.badge || '⚡ MEMBER'),
+                        isAdmin: isOwnerAccount({ name: row.name }),
+                        avatar: row.avatar || '⚡',
+                        color: row.color || 'from-cyan-400 to-blue-600',
+                        dpUrl: row.dp_url || null,
+                        suspendedUntil: row.suspended_until || null,
+                        suspendReason: row.suspend_reason || null,
+                        status: 'Saved Member'
+                    }));
+
+                    // Check if current logged-in user was suspended or badged by Owner
+                    if (state.user) {
+                        const myServerRow = mapped.find(m => m.id === state.user.id || m.name.toLowerCase() === state.user.name.toLowerCase());
+                        if (myServerRow) {
+                            state.user.badge = isOwnerAccount(state.user) ? '👑 MR PERFECT' : myServerRow.badge;
+                            state.user.suspendedUntil = myServerRow.suspendedUntil;
+                            state.user.suspendReason = myServerRow.suspendReason;
+                            persistUserSession();
+                            updateSelfProfileUI();
+                            applySuspensionLock(myServerRow);
+                        }
+                    }
+
+                    state.crew = mapped;
+                    persistMembersList();
+                    renderUsers();
+                }
+            } catch (e) {}
+        }
+
+        // Silent background sync that ONLY re-renders when messages actually change (Zero Flicker!)
+        async function loadCloudHistory() {
+            if (!supabaseClient) return;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('nexus_messages')
+                    .select('*')
+                    .order('created_at', { ascending: true })
+                    .limit(200);
+
+                if (error) throw error;
+
+                if (data) {
+                    const grouped = {};
+                    CHANNELS.forEach(c => { grouped[c.id] = []; });
+                    data.forEach(row => {
+                        if (!grouped[row.channel]) grouped[row.channel] = [];
+                        grouped[row.channel].push({
+                            id: row.id,
+                            senderId: row.sender_id,
+                            sender: row.sender,
+                            badge: row.badge || '',
+                            avatar: row.avatar || '⚡',
+                            color: row.color || 'from-cyan-400 to-blue-600',
+                            dpUrl: row.dp_url || null,
+                            text: row.text,
+                            time: row.time || '',
+                            edited: row.edited || false,
+                            replyTo: row.reply_to || null,
+                            reactions: row.reactions || {}
+                        });
+
+                        // Only re-add a deleted member if they sent a NEW message AFTER deletion timestamp
+                        const deletedAt = state.deletedMemberIds[row.sender_id] || 0;
+                        const msgTimeMs = row.created_at ? new Date(row.created_at).getTime() : 0;
+                        if (msgTimeMs > deletedAt && !state.crew.some(m => m.id === row.sender_id || m.name.toLowerCase() === row.sender.toLowerCase())) {
+                            delete state.deletedMemberIds[row.sender_id];
+                            localStorage.setItem('mrperfect_deleted_members', JSON.stringify(state.deletedMemberIds));
+                            state.crew.push({
+                                id: row.sender_id,
+                                name: row.sender,
+                                badge: row.badge || '⚡ MEMBER',
+                                avatar: row.avatar || '⚡',
+                                color: row.color || 'from-cyan-400 to-blue-600',
+                                dpUrl: row.dp_url || null,
+                                bio: 'Mr Perfect Member',
+                                status: 'Member'
+                            });
+                            persistMembersList();
+                            renderUsers();
+                        }
+                    });
+
+                    // Merge into state without overwriting optimistic messages
+                    Object.keys(grouped).forEach(chId => {
+                        if (grouped[chId].length > 0) {
+                            state.messages[chId] = grouped[chId];
+                        }
+                    });
+
+                    // Fingerprint check prevents unnecessary DOM rebuilds -> ZERO FLICKER!
+                    renderMessages(false, false);
+                }
+            } catch (e) {
+                console.warn('Cloud sync warning:', e.message);
+            }
+        }
+
+        async function initSupabase(url, key, silent = false) {
+            if (!url || !key || !window.supabase) return false;
+            try {
+                if (supabaseRealtimeSub && supabaseClient) await supabaseClient.removeChannel(supabaseRealtimeSub);
+
+                supabaseClient = window.supabase.createClient(url, key);
+
+                await loadCloudChannels();
+                await loadCloudHistory();
+                await syncSelfMemberToCloud();
+                await loadCloudMembers();
+
+                supabaseRealtimeSub = supabaseClient
+                    .channel('mrperfect_live_all')
+                    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nexus_messages' }, (payload) => {
+                        const row = payload.new;
+                        if (!state.messages[row.channel]) state.messages[row.channel] = [];
+                        if (state.messages[row.channel].some(m => m.id === row.id)) return;
+
+                        state.messages[row.channel].push({
+                            id: row.id,
+                            senderId: row.sender_id,
+                            sender: row.sender,
+                            badge: row.badge || '',
+                            avatar: row.avatar || '⚡',
+                            color: row.color || 'from-cyan-400 to-blue-600',
+                            dpUrl: row.dp_url || null,
+                            text: row.text,
+                            time: row.time || getCurrentTime(),
+                            isSelf: state.user && row.sender_id === state.user.id,
+                            edited: row.edited || false,
+                            replyTo: row.reply_to || null,
+                            reactions: row.reactions || {}
+                        });
+
+                        // If a previously deleted member sends a live message, cleanly restore them to member list!
+                        if (state.deletedMemberIds[row.sender_id]) {
+                            delete state.deletedMemberIds[row.sender_id];
+                            localStorage.setItem('mrperfect_deleted_members', JSON.stringify(state.deletedMemberIds));
+                        }
+                        if (!state.crew.some(m => m.id === row.sender_id)) {
+                            state.crew.push({
+                                id: row.sender_id,
+                                name: row.sender,
+                                badge: row.badge || '⚡ MEMBER',
+                                avatar: row.avatar || '⚡',
+                                color: row.color || 'from-cyan-400 to-blue-600',
+                                dpUrl: row.dp_url || null,
+                                bio: 'Mr Perfect Member',
+                                status: 'Online'
+                            });
+                            persistMembersList();
+                            renderUsers();
+                        }
+
+                        if (getActiveStreamKey() === row.channel) {
+                            if (!state.user || row.sender_id !== state.user.id) playSound('receive');
+                            renderMessages(true, true);
+                        } else {
+                            showToast(`New message from ${row.sender}`, 'ph-chat-circle-dots');
+                        }
+                    })
+                    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'nexus_messages' }, (payload) => {
+                        const row = payload.new;
+                        const list = state.messages[row.channel];
+                        if (!list) return;
+                        const target = list.find(m => m.id === row.id);
+                        if (target) {
+                            target.reactions = row.reactions || {};
+                            target.text = row.text;
+                            target.edited = row.edited || false;
+                            if (getActiveStreamKey() === row.channel) renderMessages(false, true);
+                        }
+                    })
+                    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'nexus_messages' }, (payload) => {
+                        if (payload.old && payload.old.id) {
+                            Object.keys(state.messages).forEach(k => {
+                                state.messages[k] = state.messages[k].filter(m => m.id !== payload.old.id);
+                            });
+                            renderMessages(false, true);
+                        }
+                    })
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'mrperfect_members' }, () => {
+                        loadCloudMembers();
+                    })
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'mrperfect_channels' }, () => {
+                        loadCloudChannels();
+                    })
+                    .subscribe();
+<!-- ... existing code ... -->
+        function enterWorkspace(isInitialLogin = false) {
+            if (!state.user) return;
+            const ownerFlag = isOwnerAccount(state.user);
+            if (!ownerFlag) {
+                state.adminUnlocked = false;
+                localStorage.removeItem('mrperfect_owner_unlocked');
+                state.user.isAdmin = false;
+                if (state.user.badge === '👑 MR PERFECT') state.user.badge = '⚡ MEMBER';
+            } else {
+                state.user.isAdmin = true;
+                state.user.badge = '👑 MR PERFECT';
+            }
+
+            // Show Owner-only buttons ONLY for @Kailash jha
+            document.getElementById('open-admin-btn').classList.toggle('hidden', !ownerFlag);
+            document.getElementById('open-settings-btn').classList.toggle('hidden', !ownerFlag);
+            document.getElementById('open-cloud-btn').classList.toggle('hidden', !ownerFlag);
+            document.getElementById('open-create-channel-btn').classList.toggle('hidden', !ownerFlag);
+
+            updateSelfProfileUI();
+            updateStarsUI();
+
+            const authScreen = document.getElementById('auth-screen');
+            if (isInitialLogin) {
+                authScreen.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => authScreen.classList.add('hidden'), 350);
+                playSound('join');
+            } else {
+                authScreen.classList.add('hidden');
+            }
+            document.getElementById('app-workspace').classList.remove('hidden');
+
+            renderChannels(true);
+            renderUsers(true);
+            renderMailbox();
+            renderRequests();
+            renderMessages(false, true);
+
+            const activeUrl = localStorage.getItem('mrperfect_sb_url') || DEFAULT_SUPABASE_URL;
+            const activeKey = localStorage.getItem('mrperfect_sb_key') || DEFAULT_SUPABASE_KEY;
+            initSupabase(activeUrl, activeKey, true);
+        }
+
+        document.getElementById('auth-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('username-input').value.trim();
+            const age = parseInt(document.getElementById('userage-input').value, 10);
+            const bio = document.getElementById('userbio-input').value.trim() || 'Mr Perfect Member';
+            if (!name || isNaN(age) || age < 5 || age > 120) {
+                showToast('Please enter valid username & age (5–120)!', 'ph-warning');
+                return;
+            }
+
+            // Deterministic ID by username so re-logging in keeps the exact same profile & badge
+            const cleanId = 'usr_' + name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+            const ownerFlag = isOwnerAccount({ name });
+
+            if (!ownerFlag) {
+                state.adminUnlocked = false;
+                localStorage.removeItem('mrperfect_owner_unlocked');
+            }
+
+            state.user = {
+                id: cleanId,
+                name,
+                age,
+                bio,
+                badge: ownerFlag ? '👑 MR PERFECT' : '⚡ MEMBER',
+                isAdmin: ownerFlag,
+                avatar: state.selectedAvatar,
+                color: state.selectedColor,
+                dpUrl: state.selectedDpUrl
+            };
+
+            persistUserSession();
+            enterWorkspace(true);
+        });
+<!-- ... existing code ... -->
+        function renderChannels(forceRender = false) {
+            const list = document.getElementById('channel-list');
+            const age = state.user ? state.user.age : 18;
+            const ownerAccess = isOwnerAccount() && state.adminUnlocked;
+            const fp = `${state.activeChannel}|${state.activeWhisperUser?.id || ''}|${ownerAccess}|${age}|` + CHANNELS.map(c => c.id + c.title).join(';');
+            if (!forceRender && fp === state.lastChannelsFingerprint) return;
+            state.lastChannelsFingerprint = fp;
+
+            list.innerHTML = CHANNELS.map(ch => {
+                const isActive = !state.activeWhisperUser && state.activeChannel === ch.id;
+                const isLockedByAge = !ownerAccess && (
+                    (ch.ageGate === 'u18' && age >= 18) ||
+                    (ch.ageGate === '18plus' && age < 18)
+                );
+                const canDelete = ownerAccess && ch.id !== 'global-lobby';
+
+                return `
+                    <div class="flex items-center gap-1">
+                        <button onclick="switchChannel('${ch.id}')" class="flex-1 flex items-center justify-between px-3 py-2.5 rounded-2xl border transition-all text-left group ${isLockedByAge ? 'opacity-50' : ''} ${isActive ? 'bg-accent/15 border-accent/40 text-white' : 'border-transparent hover:bg-white/[0.04] text-gray-400 hover:text-gray-200'}">
+                            <div class="flex items-center gap-2.5 truncate">
+                                <i class="ph-bold ${ch.icon} ${ch.color} text-base shrink-0 group-hover:scale-110 transition-transform"></i>
+                                <span class="font-semibold text-xs truncate">${escapeHTML(ch.id)}</span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                ${isLockedByAge ? '<i class="ph-bold ph-lock text-xs text-rose-400"></i>' : ''}
+                                ${isActive ? '<span class="w-2 h-2 rounded-full bg-accent animate-ping"></span>' : ''}
+                            </div>
+                        </button>
+                        ${canDelete ? `<button onclick="deleteChannel('${ch.id}')" title="Delete Channel" class="p-2 rounded-xl text-rose-400 hover:bg-rose-500/20 transition-colors"><i class="ph-bold ph-trash text-sm"></i></button>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+<!-- ... existing code ... -->
+        document.getElementById('create-channel-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!isOwnerAccount() || !state.adminUnlocked) return;
+            const rawName = document.getElementById('new-channel-name').value.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-').replace(/-+/g, '-');
+            const desc = document.getElementById('new-channel-desc').value.trim() || 'Mr Perfect official room';
+            if (!rawName) return;
+            if (CHANNELS.some(c => c.id === rawName)) {
+                showToast('Channel already exists!', 'ph-warning');
+                return;
+            }
+            const newCh = {
+                id: rawName,
+                title: `# ${rawName}`,
+                desc,
+                icon: 'ph-planet',
+                color: 'text-emeraldSignal',
+                ageGate: 'all'
+            };
+            CHANNELS.push(newCh);
+            state.messages[rawName] = [];
+            localStorage.setItem('mrperfect_channels', JSON.stringify(CHANNELS));
+            syncChannel.postMessage({ type: 'CHANNEL_SYNC', channels: CHANNELS });
+
+            if (supabaseClient && channelsTableAvailable) {
+                await supabaseClient.from('mrperfect_channels').insert([{
+                    id: newCh.id,
+                    title: newCh.title,
+                    description: newCh.desc,
+                    icon: newCh.icon,
+                    color: newCh.color,
+                    age_gate: newCh.ageGate
+                }]);
+            }
+
+            document.getElementById('new-channel-name').value = '';
+            document.getElementById('new-channel-desc').value = '';
+            closeModal('create-channel-modal');
+            switchChannel(rawName);
+            showToast(`Channel #${rawName} created for everyone!`, 'ph-check-circle');
+        });
+
+        window.deleteChannel = async function(chId) {
+            if (!isOwnerAccount() || !state.adminUnlocked) {
+                requireOwnerUnlock(() => deleteChannel(chId));
+                return;
+            }
+            if (chId === 'global-lobby') {
+                showToast('Main global-lobby cannot be deleted!', 'ph-warning');
+                return;
+            }
+            const idx = CHANNELS.findIndex(c => c.id === chId);
+            if (idx === -1) return;
+            CHANNELS.splice(idx, 1);
+            delete state.messages[chId];
+            localStorage.setItem('mrperfect_channels', JSON.stringify(CHANNELS));
+            syncChannel.postMessage({ type: 'CHANNEL_SYNC', channels: CHANNELS });
+
+            if (supabaseClient && channelsTableAvailable) {
+                await supabaseClient.from('mrperfect_channels').delete().eq('id', chId);
+            }
+
+            if (state.activeChannel === chId) switchChannel('global-lobby');
+            else renderChannels(true);
+            if (!document.getElementById('admin-modal').classList.contains('hidden')) {
+                renderOwnerChannelsList();
+            }
+            showToast(`Channel #${chId} deleted for everyone!`, 'ph-trash');
+        };
+
+        // Saved Member List with DP, Name, Badge & Delete Member Option (Zero Flicker)
+        function renderUsers(forceRender = false) {
+            const list = document.getElementById('users-list');
+            const countEl = document.getElementById('online-count');
+
+            // Ensure current user is always visible in saved members list
+            const allMembers = [...state.crew];
+            if (state.user && !allMembers.some(m => m.id === state.user.id)) {
+                allMembers.unshift(state.user);
+            }
+
+            const ownerAccess = isOwnerAccount() && state.adminUnlocked;
+            const fp = `${state.activeWhisperUser?.id || ''}|${ownerAccess}|${state.friends.join(',')}|` +
+                allMembers.map(m => `${m.id}:${m.name}:${m.badge}:${m.dpUrl ? '1' : '0'}`).join(';');
+
+            if (!forceRender && fp === state.lastUsersFingerprint) return;
+            state.lastUsersFingerprint = fp;
+
+            if (countEl) countEl.textContent = allMembers.length;
+
+            list.innerHTML = allMembers.map(member => {
+                const isSelf = state.user && member.id === state.user.id;
+                const isActive = state.activeWhisperUser && state.activeWhisperUser.id === member.id;
+                const isFriend = state.friends.includes(member.id);
+                const canDeleteMember = ownerAccess && !isSelf;
+
+                return `
+                    <div class="flex items-center gap-1">
+                        <button onclick="${isSelf ? `openProfilePopup('${member.id}')` : `startWhisper('${member.id}')`}" class="flex-1 flex items-center justify-between px-3 py-2 rounded-2xl border transition-all text-left group ${isActive ? 'bg-purple-500/20 border-purple-400/50 text-white' : 'border-transparent hover:bg-white/[0.04] text-gray-300'}">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="relative w-8 h-8 rounded-xl bg-gradient-to-br ${member.color || 'from-cyan-400 to-blue-600'} flex items-center justify-center text-sm shrink-0 overflow-hidden border border-white/15">
+                                    ${renderAvatarContent(member)}
+                                    <span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-emeraldSignal ring-1 ring-void"></span>
+                                </div>
+                                <div class="truncate">
+                                    <div class="flex items-center gap-1">
+                                        <span class="font-semibold text-xs truncate">${escapeHTML(member.name)} ${isSelf ? '(You)' : ''}</span>
+                                        ${isFriend ? '<span class="text-[9px] text-emeraldSignal font-mono">● DM</span>' : ''}
+                                    </div>
+                                    <div class="text-[10px] font-mono text-gray-400 truncate">${escapeHTML(member.badge || '⚡ MEMBER')}</div>
+                                </div>
+                            </div>
+                        </button>
+                        <button onclick="openProfilePopup('${member.id}')" title="View Profile" class="p-2 rounded-xl text-gray-400 hover:text-accent hover:bg-white/5">
+                            <i class="ph-bold ph-user-circle text-sm"></i>
+                        </button>
+                        ${canDeleteMember ? `<button onclick="deleteMember('${member.id}')" title="Delete Member" class="p-2 rounded-xl text-rose-400 hover:bg-rose-500/20 transition-colors"><i class="ph-bold ph-trash text-sm"></i></button>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.deleteMember = async function(memberId) {
+            if (!isOwnerAccount() || !state.adminUnlocked) {
+                requireOwnerUnlock(() => deleteMember(memberId));
+                return;
+            }
+            const target = state.crew.find(m => m.id === memberId);
+            state.deletedMemberIds[memberId] = Date.now();
+            localStorage.setItem('mrperfect_deleted_members', JSON.stringify(state.deletedMemberIds));
+
+            state.crew = state.crew.filter(m => m.id !== memberId);
+            persistMembersList();
+            renderUsers(true);
+            if (!document.getElementById('admin-modal').classList.contains('hidden')) {
+                renderAdminMembers();
+            }
+
+            if (supabaseClient && membersTableAvailable) {
+                await supabaseClient.from('mrperfect_members').delete().eq('id', memberId);
+            }
+            showToast(`Member ${target ? target.name : ''} deleted! (Chat karne par wapas jud jayega)`, 'ph-trash');
+        };
+<!-- ... existing code ... -->
+        // Silent background cloud sync every 4s (Zero Flicker due to fingerprint diffing)
+        setInterval(() => {
+            if (state.user && supabaseClient && !document.hidden) {
+                loadCloudChannels();
+                loadCloudHistory();
+                loadCloudMembers();
+            }
+        }, 4000);
+<!-- ... existing code ... -->
